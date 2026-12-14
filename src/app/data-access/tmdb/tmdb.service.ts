@@ -1,11 +1,10 @@
-import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable, catchError, map, of, shareReplay, switchMap, throwError } from 'rxjs';
+import { Observable, catchError, map, shareReplay, throwError } from 'rxjs';
 import {
   Movie,
   MovieCastMember,
   MovieDetails,
-  TmdbLocalConfig,
   TmdbMovieDetailsResponse,
   TmdbMoviePageResponse,
   TmdbMovieResult,
@@ -26,30 +25,10 @@ export class TmdbServiceError extends Error {
 @Injectable({ providedIn: 'root' })
 export class TmdbService {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = 'https://api.themoviedb.org/3';
+  private readonly apiUrl = '/api/tmdb';
   private readonly imageUrl = 'https://image.tmdb.org/t/p/w500';
-  private readonly configUrl = '/config/tmdb-config.local.json';
   private readonly moviesCache = new Map<string, Observable<readonly Movie[]>>();
   private readonly detailsCache = new Map<number, Observable<MovieDetails>>();
-
-  private readonly accessToken$ = this.http.get<TmdbLocalConfig>(this.configUrl).pipe(
-    map((config) => config.readAccessToken?.trim() ?? ''),
-    switchMap((token) =>
-      token && !token.includes('PASTE_YOUR_TMDB')
-        ? of(token)
-        : throwError(() => new TmdbServiceError('configuration', 'TMDB is not configured yet.')),
-    ),
-    catchError((error: unknown) => {
-      if (error instanceof TmdbServiceError) {
-        return throwError(() => error);
-      }
-
-      return throwError(
-        () => new TmdbServiceError('configuration', 'TMDB is not configured yet. Add the local TMDB configuration file.'),
-      );
-    }),
-    shareReplay({ bufferSize: 1, refCount: false }),
-  );
 
   getPopularMovies(): Observable<readonly Movie[]> {
     return this.getMovies('/movie/popular');
@@ -80,13 +59,9 @@ export class TmdbService {
     const cached = this.detailsCache.get(movieId);
     if (cached) return cached;
 
-    const request$ = this.accessToken$.pipe(
-      switchMap((token) =>
-        this.http.get<TmdbMovieDetailsResponse>(`${this.apiUrl}/movie/${movieId}`, {
-          headers: new HttpHeaders({ Authorization: `Bearer ${token}` }),
-          params: { append_to_response: 'credits,keywords' },
-        }),
-      ),
+    const request$ = this.http.get<TmdbMovieDetailsResponse>(`${this.apiUrl}/movie/${movieId}`, {
+      params: { append_to_response: 'credits,keywords' },
+    }).pipe(
       map((movie) => this.toMovieDetails(movie)),
       catchError((error: unknown) => throwError(() => this.toServiceError(error))),
       shareReplay({ bufferSize: 1, refCount: false }),
@@ -100,13 +75,7 @@ export class TmdbService {
     const cached = this.moviesCache.get(cacheKey);
     if (cached) return cached;
 
-    const request$ = this.accessToken$.pipe(
-      switchMap((token) =>
-        this.http.get<TmdbMoviePageResponse>(`${this.apiUrl}${path}`, {
-          headers: new HttpHeaders({ Authorization: `Bearer ${token}` }),
-          params,
-        }),
-      ),
+    const request$ = this.http.get<TmdbMoviePageResponse>(`${this.apiUrl}${path}`, { params }).pipe(
       map((response) => response.results.map((movie) => this.toMovie(movie))),
       catchError((error: unknown) => throwError(() => this.toServiceError(error))),
       shareReplay({ bufferSize: 1, refCount: false }),

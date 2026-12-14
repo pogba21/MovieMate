@@ -4,13 +4,28 @@ This project was generated using [Angular CLI](https://github.com/angular/angula
 
 ## Development server
 
-To start a local development server, run:
+MovieMate calls TMDB through the same-origin `/api/tmdb` path. Production uses the Vercel function in [api/tmdb/[...path].ts](./api/tmdb/[...path].ts). Angular development proxies that path to a small local Node server, so the browser never receives the TMDB token.
+
+In PowerShell, set the token only in the current shell and start the local API proxy:
+
+```powershell
+$env:TMDB_READ_ACCESS_TOKEN = "your TMDB Read Access Token"
+npm run api:dev
+```
+
+In a second terminal, from the project directory, start Angular:
 
 ```bash
-ng serve
+npm start
 ```
 
 Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+
+The local proxy listens on `http://localhost:8787`; [proxy.conf.json](./proxy.conf.json) forwards only development requests from Angular to it. Do not put the token in `src/`, `public/`, Angular environment files, or committed shell scripts.
+
+## Vercel deployment
+
+Create a Vercel Project Environment Variable named `TMDB_READ_ACCESS_TOKEN` for the environments where MovieMate runs, then redeploy. The value is read only by the serverless function and is never returned to the Angular application. No Vercel settings are changed automatically by this repository.
 
 ## Code scaffolding
 

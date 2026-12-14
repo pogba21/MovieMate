@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { TmdbService, TmdbServiceError } from './tmdb.service';
+import { TmdbService } from './tmdb.service';
 
 describe('TmdbService', () => {
   let service: TmdbService;
@@ -17,14 +17,13 @@ describe('TmdbService', () => {
 
   afterEach(() => http.verify());
 
-  it('loads popular movies with bearer authentication and maps the response', () => {
+  it('uses the same-origin proxy without sending a browser authorization header', () => {
     let result: readonly unknown[] = [];
 
     service.getPopularMovies().subscribe((movies) => (result = movies));
-    http.expectOne('/config/tmdb-config.local.json').flush({ readAccessToken: 'unit-test-token' });
-    const request = http.expectOne('https://api.themoviedb.org/3/movie/popular');
+    const request = http.expectOne('/api/tmdb/movie/popular');
 
-    expect(request.request.headers.get('Authorization')).toBe('Bearer unit-test-token');
+    expect(request.request.headers.has('Authorization')).toBe(false);
     request.flush({
       page: 1,
       total_pages: 1,
@@ -53,24 +52,22 @@ describe('TmdbService', () => {
     ]);
   });
 
-  it('reports a configuration error when the local config is unavailable', () => {
-    let error: unknown;
-    service.getPopularMovies().subscribe({ error: (requestError: unknown) => (error = requestError) });
-    http.expectOne('/config/tmdb-config.local.json').flush('', { status: 404, statusText: 'Not Found' });
+  it('preserves search query parameters through the same-origin proxy', () => {
+    service.searchMovies('space opera').subscribe();
+    const request = http.expectOne('/api/tmdb/search/movie?query=space%20opera');
 
-    expect(error).toBeInstanceOf(TmdbServiceError);
-    expect((error as TmdbServiceError).kind).toBe('configuration');
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    request.flush({ page: 1, total_pages: 1, total_results: 0, results: [] });
   });
 
   it('loads movie details with credits and maps director and cast data', () => {
     let result: unknown;
 
     service.getMovieDetails(101).subscribe((details) => (result = details));
-    http.expectOne('/config/tmdb-config.local.json').flush({ readAccessToken: 'unit-test-token' });
-    const request = http.expectOne((request) => request.url === 'https://api.themoviedb.org/3/movie/101');
+    const request = http.expectOne((request) => request.url === '/api/tmdb/movie/101');
 
     expect(request.request.params.get('append_to_response')).toBe('credits,keywords');
-    expect(request.request.headers.get('Authorization')).toBe('Bearer unit-test-token');
+    expect(request.request.headers.has('Authorization')).toBe(false);
     request.flush({
       id: 101,
       title: 'Test Film',
