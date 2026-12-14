@@ -11,6 +11,7 @@ export class App {
   protected readonly navigationItems = signal([
     { label: 'Discover', path: '/discover' },
     { label: 'Watchlist', path: '/watchlist' },
+    { label: 'Import history', path: '/import-history' },
     { label: 'Recommendations', path: '/recommendations' },
   ]);
 }

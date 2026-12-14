@@ -1,0 +1,23 @@
+.watchlist-page { max-width: 78rem; }
+.watchlist-header { align-items: end; display: flex; gap: 2rem; justify-content: space-between; }
+.eyebrow { color: var(--color-accent); font-size: .75rem; font-weight: 700; letter-spacing: .14em; margin: 0 0 1rem; text-transform: uppercase; }
+h1 { color: var(--color-text-primary); font-size: clamp(2.5rem, 7vw, 5rem); letter-spacing: -.06em; line-height: .98; margin: 0; max-width: 12ch; }
+.intro-copy { color: var(--color-text-secondary); font-size: 1.1rem; line-height: 1.7; margin: 1.5rem 0 0; max-width: 42rem; }
+.watchlist-actions { display: flex; flex: 0 0 auto; gap: .65rem; }
+.secondary-button { background: var(--color-surface-raised); border: 1px solid var(--color-border); border-radius: .45rem; color: var(--color-text-primary); cursor: pointer; font-weight: 700; padding: .7rem .85rem; }
+.secondary-button:hover, .secondary-button:focus-visible { border-color: var(--color-accent); }
+.secondary-button:disabled { cursor: not-allowed; opacity: .5; }
+.file-button { display: inline-block; }
+.visually-hidden { height: 1px; opacity: 0; overflow: hidden; position: absolute; width: 1px; }
+.feedback { color: var(--color-accent-strong); font-size: .9rem; margin: 1.5rem 0 0; }
+.empty-state { background: var(--color-surface-raised); border: 1px solid var(--color-border); border-radius: .8rem; margin-top: 4rem; max-width: 42rem; padding: 2rem; }
+.empty-state h2 { color: var(--color-text-primary); font-size: 1.35rem; margin: 0; }
+.empty-state p { color: var(--color-text-secondary); line-height: 1.6; margin: .75rem 0 0; }
+.discover-link { color: var(--color-accent-strong); display: inline-block; font-weight: 700; margin-top: 1.5rem; text-underline-offset: .2em; }
+.watchlist-grid { display: grid; gap: 2.5rem 1.25rem; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 4rem; }
+.watchlist-item { min-width: 0; }
+.remove-button { background: transparent; border: 0; color: var(--color-text-secondary); cursor: pointer; font-size: .8rem; margin-top: .7rem; padding: 0; text-decoration: underline; text-underline-offset: .2em; }
+.remove-button:hover, .remove-button:focus-visible { color: var(--color-accent-strong); }
+@media (max-width: 64rem) { .watchlist-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 48rem) { .watchlist-header { align-items: start; flex-direction: column; } .watchlist-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 34rem) { .watchlist-actions { width: 100%; } .secondary-button { flex: 1; text-align: center; } .watchlist-grid { gap: 1.5rem .75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); } }

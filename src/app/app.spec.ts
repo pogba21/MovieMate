@@ -23,7 +23,7 @@ describe('MovieMate application foundation', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     const links = Array.from(fixture.nativeElement.querySelectorAll('nav a')) as HTMLAnchorElement[];
-    expect(links.map((link) => link.textContent?.trim())).toEqual(['Discover', 'Watchlist', 'Recommendations']);
+    expect(links.map((link) => link.textContent?.trim())).toEqual(['Discover', 'Watchlist', 'Import history', 'Recommendations']);
   });
 
   it('navigates to the parameterized movie route', async () => {
