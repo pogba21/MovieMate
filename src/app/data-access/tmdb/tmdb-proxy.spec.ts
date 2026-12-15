@@ -1,4 +1,4 @@
-import handler from '../../../../api/tmdb/[...path]';
+import handler from '../../../../api/tmdb/[...]';
 
 interface MockResponse {
   statusCode: number;
@@ -49,16 +49,34 @@ describe('TMDB Vercel proxy', () => {
     vi.stubGlobal('fetch', fetchMock);
     const response = createResponse();
 
-    await handler({ method: 'GET', url: '/api/tmdb/discover/movie?page=2&with_genres=18|35' }, response);
+    await handler({
+      method: 'GET',
+      url: '/api/tmdb/[...]?path=discover%2Fmovie&page=2&with_genres=18%7C35',
+      query: { path: 'discover/movie' },
+    }, response);
 
     expect(response.statusCode).toBe(200);
     expect(response.body).toBe('{"results":[]}');
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.themoviedb.org/3/discover/movie?page=2&with_genres=18|35',
+      'https://api.themoviedb.org/3/discover/movie?page=2&with_genres=18%7C35',
       expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer server-only-test-token' }) }),
     );
     expect(response.body).not.toContain('server-only-test-token');
     vi.unstubAllGlobals();
+  });
+
+  it('resolves the Vercel splat route from request.query.path', async () => {
+    delete globalWithProcess.process.env['TMDB_READ_ACCESS_TOKEN'];
+    const response = createResponse();
+
+    await handler({
+      method: 'GET',
+      url: '/api/tmdb/[...]?path=movie%2Fpopular',
+      query: { path: 'movie/popular' },
+    }, response);
+
+    expect(response.statusCode).toBe(500);
+    expect(response.body).toContain('not configured');
   });
 });
 

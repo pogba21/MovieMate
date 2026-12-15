@@ -7,5 +7,11 @@
     "api/tmdb/**/*.ts": {
       "maxDuration": 15
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/api/tmdb/:path*",
+      "destination": "/api/tmdb/[...]"
+    }
+  ]
 }

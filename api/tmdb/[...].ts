@@ -1,6 +1,7 @@
 interface VercelRequestLike {
   readonly method?: string;
   readonly url?: string;
+  readonly query?: Readonly<Record<string, string | readonly string[] | undefined>>;
 }
 
 interface VercelResponseLike {
@@ -29,7 +30,9 @@ export default async function handler(request: VercelRequestLike, response: Verc
   }
 
   const parsedUrl = new URL(request.url ?? '/', 'http://localhost');
-  const endpoint = toTmdbEndpoint(parsedUrl.pathname);
+  const splatPath = getSplatPath(request.query?.['path']);
+  const endpointPath = splatPath ? `/api/tmdb/${splatPath}` : parsedUrl.pathname;
+  const endpoint = toTmdbEndpoint(endpointPath);
   if (!endpoint) {
     response.status(400).json({ error: 'Unsupported TMDB endpoint.' });
     return;
@@ -41,18 +44,21 @@ export default async function handler(request: VercelRequestLike, response: Verc
     return;
   }
 
-  const queryError = validateQuery(endpoint, parsedUrl.searchParams);
+  const searchParams = new URLSearchParams(parsedUrl.search);
+  searchParams.delete('path');
+  const queryError = validateQuery(endpoint, searchParams);
   if (queryError) {
     response.status(400).json({ error: queryError });
     return;
   }
 
-  if (endpoint === '/search/movie' && !parsedUrl.searchParams.get('query')?.trim()) {
+  if (endpoint === '/search/movie' && !searchParams.get('query')?.trim()) {
     response.status(400).json({ error: 'A movie search query is required.' });
     return;
   }
 
-  const upstreamUrl = `${tmdbBaseUrl}${endpoint}${parsedUrl.search}`;
+  const query = searchParams.toString();
+  const upstreamUrl = `${tmdbBaseUrl}${endpoint}${query ? `?${query}` : ''}`;
   try {
     const upstream = await fetch(upstreamUrl, {
       headers: {
@@ -65,6 +71,13 @@ export default async function handler(request: VercelRequestLike, response: Verc
   } catch {
     response.status(502).json({ error: 'TMDB could not be reached.' });
   }
+}
+
+function getSplatPath(value: string | readonly string[] | undefined): string | null {
+  if (Array.isArray(value)) {
+    return value.join('/');
+  }
+  return typeof value === 'string' ? value.trim() || null : null;
 }
 
 function toTmdbEndpoint(pathname: string): string | null {
