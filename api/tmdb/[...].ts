@@ -1,16 +1,3 @@
-interface VercelRequestLike {
-  readonly method?: string;
-  readonly url?: string;
-  readonly query?: Readonly<Record<string, string | readonly string[] | undefined>>;
-}
-
-interface VercelResponseLike {
-  status(code: number): VercelResponseLike;
-  json(body: unknown): void;
-  setHeader(name: string, value: string): VercelResponseLike;
-  end(body?: string): void;
-}
-
 declare const process: { readonly env: Readonly<Record<string, string | undefined>> };
 
 const tmdbBaseUrl = 'https://api.themoviedb.org/3';
@@ -23,43 +10,46 @@ const allowedQueryParameters: Readonly<Record<string, readonly string[]>> = {
   '/search/movie': ['include_adult', 'language', 'page', 'primary_release_year', 'query', 'region', 'year'],
 };
 
-export default async function handler(request: VercelRequestLike, response: VercelResponseLike): Promise<void> {
-  if (request.method !== 'GET') {
-    response.status(405).json({ error: 'Only GET requests are supported.' });
-    return;
-  }
+export default {
+  fetch: handleRequest,
+};
 
-  const parsedUrl = new URL(request.url ?? '/', 'http://localhost');
-  const splatPath = getSplatPath(request.query?.['path']);
-  const endpointPath = splatPath ? `/api/tmdb/${splatPath}` : parsedUrl.pathname;
-  const endpoint = toTmdbEndpoint(endpointPath);
-  if (!endpoint) {
-    response.status(400).json({ error: 'Unsupported TMDB endpoint.' });
-    return;
-  }
+async function handleRequest(request: Request): Promise<Response> {
+  let endpointForLog = 'unknown';
 
-  const token = process.env['TMDB_READ_ACCESS_TOKEN']?.trim();
-  if (!token) {
-    response.status(500).json({ error: 'TMDB proxy is not configured.' });
-    return;
-  }
-
-  const searchParams = new URLSearchParams(parsedUrl.search);
-  searchParams.delete('path');
-  const queryError = validateQuery(endpoint, searchParams);
-  if (queryError) {
-    response.status(400).json({ error: queryError });
-    return;
-  }
-
-  if (endpoint === '/search/movie' && !searchParams.get('query')?.trim()) {
-    response.status(400).json({ error: 'A movie search query is required.' });
-    return;
-  }
-
-  const query = searchParams.toString();
-  const upstreamUrl = `${tmdbBaseUrl}${endpoint}${query ? `?${query}` : ''}`;
   try {
+    if (request.method !== 'GET') {
+      return jsonResponse({ error: 'Only GET requests are supported.' }, 405);
+    }
+
+    const parsedUrl = new URL(request.url);
+    const splatPath = parsedUrl.searchParams.get('path')?.trim() || null;
+    const endpointPath = splatPath ? `/api/tmdb/${splatPath}` : parsedUrl.pathname;
+    const endpoint = toTmdbEndpoint(endpointPath);
+    endpointForLog = endpoint ?? endpointPath;
+    if (!endpoint) {
+      return jsonResponse({ error: 'Unsupported TMDB endpoint.' }, 400);
+    }
+
+    const token = process.env['TMDB_READ_ACCESS_TOKEN']?.trim();
+    if (!token) {
+      console.error('[tmdb-proxy] missing server configuration', { endpoint: endpointForLog });
+      return jsonResponse({ error: 'TMDB proxy is not configured.' }, 500);
+    }
+
+    const searchParams = new URLSearchParams(parsedUrl.search);
+    searchParams.delete('path');
+    const queryError = validateQuery(endpoint, searchParams);
+    if (queryError) {
+      return jsonResponse({ error: queryError }, 400);
+    }
+
+    if (endpoint === '/search/movie' && !searchParams.get('query')?.trim()) {
+      return jsonResponse({ error: 'A movie search query is required.' }, 400);
+    }
+
+    const query = searchParams.toString();
+    const upstreamUrl = `${tmdbBaseUrl}${endpoint}${query ? `?${query}` : ''}`;
     const upstream = await fetch(upstreamUrl, {
       headers: {
         Accept: 'application/json',
@@ -67,17 +57,24 @@ export default async function handler(request: VercelRequestLike, response: Verc
       },
     });
     const body = await upstream.text();
-    response.status(upstream.status).setHeader('Content-Type', upstream.headers.get('content-type') ?? 'application/json').end(body);
-  } catch {
-    response.status(502).json({ error: 'TMDB could not be reached.' });
+    return new Response(body, {
+      status: upstream.status,
+      headers: { 'Content-Type': upstream.headers.get('content-type') ?? 'application/json' },
+    });
+  } catch (error: unknown) {
+    console.error('[tmdb-proxy] request failed', {
+      endpoint: endpointForLog,
+      message: error instanceof Error ? error.message : 'Unknown proxy error',
+    });
+    return jsonResponse({ error: 'TMDB could not be reached.' }, 502);
   }
 }
 
-function getSplatPath(value: string | readonly string[] | undefined): string | null {
-  if (Array.isArray(value)) {
-    return value.join('/');
-  }
-  return typeof value === 'string' ? value.trim() || null : null;
+function jsonResponse(body: unknown, status: number): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
 }
 
 function toTmdbEndpoint(pathname: string): string | null {
