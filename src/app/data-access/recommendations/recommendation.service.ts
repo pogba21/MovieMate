@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { EMPTY, Observable, catchError, concatMap, finalize, from, map, mergeMap, toArray } from 'rxjs';
+import { EMPTY, Observable, catchError, concatMap, finalize, from, map, mergeMap, of, toArray } from 'rxjs';
 import { PreferenceProfileService } from '../preferences/preference-profile.service';
 import { RatingService } from '../ratings/rating.service';
 import { TmdbService } from '../tmdb/tmdb.service';
