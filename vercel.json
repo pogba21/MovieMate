@@ -4,14 +4,14 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist/moviemate/browser",
   "functions": {
-    "api/tmdb/**/*.ts": {
+    "api/tmdb.ts": {
       "maxDuration": 15
     }
   },
   "rewrites": [
     {
       "source": "/api/tmdb/:path*",
-      "destination": "/api/tmdb/[...]"
+      "destination": "/api/tmdb?path=:path*"
     }
   ]
 }
