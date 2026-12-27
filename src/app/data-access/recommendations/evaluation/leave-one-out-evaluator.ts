@@ -2,22 +2,18 @@ import { buildPreferenceProfile } from '../../preferences/preference-profile';
 import { MovieRating } from '../../ratings/rating.models';
 import { buildRecommendations } from '../recommendation-engine';
 import {
-  EvaluationAlgorithm,
   EvaluationFoldResult,
   EvaluationMetricName,
   EvaluationRecommendation,
-  EvaluationReport,
   MetricResult,
   OfflineEvaluationAggregate,
   OfflineEvaluationDataset,
   OfflineEvaluationReport,
 } from './evaluation.models';
-import { catalogCoverage, ndcgAtK, precisionAtK, recallAtK } from './evaluation-metrics';
+import { ndcgAtK, precisionAtK, recallAtK } from './evaluation-metrics';
 import { rankByPopularity } from './popularity-baseline';
 
 const evaluationKs = [5, 10] as const;
-const minimumTrainingRatings = 3;
-
 /**
  * Runs deterministic leave-one-out evaluation entirely over supplied data.
  * Only positive/relevant ratings at or above metadata.relevanceThreshold form
