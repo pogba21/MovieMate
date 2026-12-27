@@ -166,7 +166,7 @@ export class DiscoverPage {
 
   private loadFirstPage(): void {
     const version = ++this.requestVersion;
-    this.page = 1; this.loading.set(true); this.errorMessage.set(null); this.loadMoreError.set(null);
+    this.page = 1; this.loading.set(true); this.loadingMore.set(false); this.errorMessage.set(null); this.loadMoreError.set(null);
     const genre = this.activeGenre();
     const request$ = genre ? this.tmdb.discoverMovies(1, [genre]) : this.tmdb.getCategoryMovies(this.activeCategory(), 1);
     request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
