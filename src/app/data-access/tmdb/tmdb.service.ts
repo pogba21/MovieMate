@@ -51,8 +51,8 @@ export class TmdbService {
     return this.getMovies('/discover/movie', params);
   }
 
-  searchMovies(query: string): Observable<readonly Movie[]> {
-    return this.getMovies('/search/movie', { query: query.trim() });
+  searchMovies(query: string, page = 1): Observable<readonly Movie[]> {
+    return this.getMovies('/search/movie', { query: query.trim(), page: String(page) });
   }
 
   getMovieDetails(movieId: number): Observable<MovieDetails> {
