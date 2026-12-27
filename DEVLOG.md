@@ -50,7 +50,7 @@ I also extended Letterboxd and IMDb CSV import to capture personal ratings when 
 
 - The recommendation weights and minimum rating threshold are explicit in the source code and covered by unit tests.
 - Movie catalogue metadata comes from TMDB. The user's own ratings, watchlist and watched history are stored in browser local storage in this version.
-- Letterboxd/IMDb CSV import asks the user to review and confirm TMDB matches before saving imported watched movies.
+- Letterboxd/IMDb CSV import asks the user to review and confirm TMDB matches before saving watched movies and any rating available in the source export.
 - A complete JSON backup/import is now available for watchlist, ratings and watched history. All three stores remain local to the browser.
 - The current repository does not contain a completed Supabase authentication/database integration. The local browser storage approach means data is not synchronized between devices.
 
