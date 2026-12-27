@@ -1,5 +1,15 @@
 declare const process: { readonly env: Readonly<Record<string, string | undefined>> };
 
+interface VercelRequest {
+  method?: string;
+  url?: string;
+}
+interface VercelResponse {
+  statusCode: number;
+  setHeader(name: string, value: string): void;
+  end(body?: string): void;
+}
+
 const tmdbBaseUrl = 'https://api.themoviedb.org/3';
 const allowedQueryParameters: Readonly<Record<string, readonly string[]>> = {
   '/movie/popular': ['language', 'page', 'region'],
@@ -10,38 +20,41 @@ const allowedQueryParameters: Readonly<Record<string, readonly string[]>> = {
   '/search/movie': ['include_adult', 'language', 'page', 'primary_release_year', 'query', 'region', 'year'],
 };
 
-async function handleRequest(request: Request): Promise<Response> {
+export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {
   let endpointForLog = 'unknown';
-
   try {
-    if (request.method !== 'GET') {
-      return jsonResponse({ error: 'Only GET requests are supported.' }, 405);
+    if (req.method !== 'GET') {
+      sendJson(res, 405, { error: 'Only GET requests are supported.' });
+      return;
     }
 
-    const parsedUrl = new URL(request.url);
+    const parsedUrl = new URL(req.url ?? '/', 'https://moviemate.vercel.app');
     const splatPath = parsedUrl.searchParams.get('path')?.trim() || null;
     const endpointPath = splatPath ? `/api/tmdb/${splatPath}` : parsedUrl.pathname;
     const endpoint = toTmdbEndpoint(endpointPath);
     endpointForLog = endpoint ?? endpointPath;
     if (!endpoint) {
-      return jsonResponse({ error: 'Unsupported TMDB endpoint.' }, 400);
+      sendJson(res, 400, { error: 'Unsupported TMDB endpoint.' });
+      return;
     }
 
     const token = process.env['TMDB_READ_ACCESS_TOKEN']?.trim();
     if (!token) {
       console.error('[tmdb-proxy] missing server configuration', { endpoint: endpointForLog });
-      return jsonResponse({ error: 'TMDB proxy is not configured.' }, 500);
+      sendJson(res, 500, { error: 'TMDB proxy is not configured.' });
+      return;
     }
 
     const searchParams = new URLSearchParams(parsedUrl.search);
     searchParams.delete('path');
     const queryError = validateQuery(endpoint, searchParams);
     if (queryError) {
-      return jsonResponse({ error: queryError }, 400);
+      sendJson(res, 400, { error: queryError });
+      return;
     }
-
     if (endpoint === '/search/movie' && !searchParams.get('query')?.trim()) {
-      return jsonResponse({ error: 'A movie search query is required.' }, 400);
+      sendJson(res, 400, { error: 'A movie search query is required.' });
+      return;
     }
 
     const query = searchParams.toString();
@@ -50,23 +63,22 @@ async function handleRequest(request: Request): Promise<Response> {
       headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
     });
     const body = await upstream.text();
-    return new Response(body, {
-      status: upstream.status,
-      headers: { 'Content-Type': upstream.headers.get('content-type') ?? 'application/json' },
-    });
+    res.statusCode = upstream.status;
+    res.setHeader('Content-Type', upstream.headers.get('content-type') ?? 'application/json');
+    res.end(body);
   } catch (error: unknown) {
     console.error('[tmdb-proxy] request failed', {
       endpoint: endpointForLog,
       message: error instanceof Error ? error.message : 'Unknown proxy error',
     });
-    return jsonResponse({ error: 'TMDB could not be reached.' }, 502);
+    sendJson(res, 502, { error: 'TMDB could not be reached.' });
   }
 }
 
-export default { fetch: handleRequest };
-
-function jsonResponse(body: unknown, status: number): Response {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+function sendJson(res: VercelResponse, status: number, body: unknown): void {
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json');
+  res.end(JSON.stringify(body));
 }
 
 function toTmdbEndpoint(pathname: string): string | null {
