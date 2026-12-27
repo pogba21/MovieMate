@@ -124,7 +124,20 @@ export class DiscoverPage {
     this.activeGenre.set(genreId); this.loadFirstPage();
   }
   protected clearSearch(): void { this.searchControl.setValue(''); }
-  protected retry(): void { this.loadFirstPage(); }
+  protected retry(): void {
+    const query = this.searchControl.value.trim();
+    if (query) {
+      this.loading.set(true);
+      this.errorMessage.set(null);
+      this.missingConfiguration.set(false);
+      this.tmdb.searchMovies(query).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (movies) => { this.movies.set(movies); this.loading.set(false); },
+        error: (error: unknown) => this.handleError(error),
+      });
+      return;
+    }
+    this.loadFirstPage();
+  }
 
   protected loadMore(): void {
     if (this.loadingMore() || this.searchControl.value.trim()) return;
