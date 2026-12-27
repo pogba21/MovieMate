@@ -1,7 +1,7 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { debounceTime, distinctUntilChanged, startWith, switchMap, tap } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, map, of, startWith, switchMap, tap } from 'rxjs';
 import { MovieCategory, TmdbService, TmdbServiceError } from '../../data-access/tmdb/tmdb.service';
 import { Movie } from '../../data-access/tmdb/tmdb.models';
 import { MovieCardComponent } from '../../shared/components/movie-card/movie-card';
@@ -87,6 +87,7 @@ export class DiscoverPage {
   private readonly tmdb = inject(TmdbService);
   private readonly destroyRef = inject(DestroyRef);
   private page = 1;
+  private requestVersion = 0;
   protected readonly categories = CATEGORIES;
   protected readonly genres = GENRES;
   protected readonly searchControl = new FormControl('', { nonNullable: true });
@@ -102,12 +103,17 @@ export class DiscoverPage {
   constructor() {
     this.searchControl.valueChanges.pipe(
       startWith(''), debounceTime(300), distinctUntilChanged(),
-      tap(() => { this.loading.set(true); this.errorMessage.set(null); this.missingConfiguration.set(false); this.page = 1; }),
-      switchMap((query) => query.trim() ? this.tmdb.searchMovies(query) : this.tmdb.getCategoryMovies(this.activeCategory(), 1)),
+      tap(() => { this.requestVersion++; this.loading.set(true); this.errorMessage.set(null); this.missingConfiguration.set(false); this.page = 1; }),
+      switchMap((query) => {
+        const version = this.requestVersion;
+        const request$ = query.trim() ? this.tmdb.searchMovies(query) : this.activeGenre()
+          ? this.tmdb.discoverMovies(1, [this.activeGenre() as number])
+          : this.tmdb.getCategoryMovies(this.activeCategory(), 1);
+        return request$.pipe(map((movies) => ({ version, movies, error: null as unknown })), catchError((error: unknown) => of({ version, movies: [] as readonly Movie[], error })));
+      }),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
-      next: (movies) => { this.movies.set(movies); this.loading.set(false); },
-      error: (error: unknown) => this.handleError(error),
+      next: ({ version, movies, error }) => { if (version !== this.requestVersion) return; if (error) { this.handleError(error); return; } this.movies.set(movies); this.loading.set(false); },
     });
   }
 
@@ -127,12 +133,13 @@ export class DiscoverPage {
   protected retry(): void {
     const query = this.searchControl.value.trim();
     if (query) {
+      const version = ++this.requestVersion;
       this.loading.set(true);
       this.errorMessage.set(null);
       this.missingConfiguration.set(false);
       this.tmdb.searchMovies(query).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: (movies) => { this.movies.set(movies); this.loading.set(false); },
-        error: (error: unknown) => this.handleError(error),
+        next: (movies) => { if (version !== this.requestVersion) return; this.movies.set(movies); this.loading.set(false); },
+        error: (error: unknown) => { if (version === this.requestVersion) this.handleError(error); },
       });
       return;
     }
@@ -142,26 +149,29 @@ export class DiscoverPage {
   protected loadMore(): void {
     if (this.loadingMore() || this.searchControl.value.trim()) return;
     this.loadingMore.set(true); this.loadMoreError.set(null);
+    const version = this.requestVersion;
     const nextPage = this.page + 1;
     const genre = this.activeGenre();
     const request$ = genre ? this.tmdb.discoverMovies(nextPage, [genre]) : this.tmdb.getCategoryMovies(this.activeCategory(), nextPage);
     request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (moreMovies) => {
+        if (version !== this.requestVersion) return;
         const ids = new Set(this.movies().map((movie) => movie.id));
         this.movies.update((current) => [...current, ...moreMovies.filter((movie) => !ids.has(movie.id))]);
         this.page = nextPage; this.loadingMore.set(false);
       },
-      error: () => { this.loadingMore.set(false); this.loadMoreError.set('Could not load more movies. Please try again.'); },
+      error: () => { if (version !== this.requestVersion) return; this.loadingMore.set(false); this.loadMoreError.set('Could not load more movies. Please try again.'); },
     });
   }
 
   private loadFirstPage(): void {
+    const version = ++this.requestVersion;
     this.page = 1; this.loading.set(true); this.errorMessage.set(null); this.loadMoreError.set(null);
     const genre = this.activeGenre();
     const request$ = genre ? this.tmdb.discoverMovies(1, [genre]) : this.tmdb.getCategoryMovies(this.activeCategory(), 1);
     request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (movies) => { this.movies.set(movies); this.loading.set(false); },
-      error: (error: unknown) => this.handleError(error),
+      next: (movies) => { if (version !== this.requestVersion) return; this.movies.set(movies); this.loading.set(false); },
+      error: (error: unknown) => { if (version === this.requestVersion) this.handleError(error); },
     });
   }
 
