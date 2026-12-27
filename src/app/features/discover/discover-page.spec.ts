@@ -12,12 +12,16 @@ describe('DiscoverPage', () => {
     posterUrl: 'https://image.tmdb.org/t/p/w500/poster.jpg',
     releaseYear: 2025, voteAverage: 8.4,
   };
+  const page = { results: [movie], page: 1, totalPages: 1, totalResults: 1 };
   const tmdb = {
     getPopularMovies: () => of([movie]),
     getPopularMoviesPage: () => of([movie]),
     getCategoryMovies: () => of([movie]),
     discoverMovies: () => of([movie]),
     searchMovies: () => of([movie]),
+    getCategoryMoviePage: () => of(page),
+    discoverMoviePage: () => of(page),
+    searchMoviePage: () => of(page),
   };
 
   beforeEach(async () => {
@@ -46,6 +50,18 @@ describe('DiscoverPage', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Test Film');
     expect(fixture.nativeElement.textContent).toContain('2025');
+  });
+
+  it('stops pagination when TMDB reports that the first page is the last page', async () => {
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    fixture.detectChanges();
+
+    const loadMore = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find((button) => (button.textContent ?? '').includes('End of results')) as HTMLButtonElement;
+
+    expect(loadMore).toBeTruthy();
+    expect(loadMore.disabled).toBe(true);
   });
 
   it('loads a genre when a genre chip is selected', async () => {
