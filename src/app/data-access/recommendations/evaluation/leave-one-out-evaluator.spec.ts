@@ -33,6 +33,9 @@ describe('offline leave-one-out evaluator', () => {
     expect(report.folds.every((fold) => fold.trainingRatingCount === 2)).toBe(true);
     expect(report.folds.every((fold) => fold.status === 'cold-start')).toBe(true);
     expect(report.aggregate.personalized.metrics.every((metric) => !metric.defined)).toBe(true);
+    // The aggregate comparison must use the same reliable-profile folds for both algorithms.
+    expect(report.aggregate.popularity.metrics.every((metric) => !metric.defined)).toBe(true);
+    expect(report.aggregate.popularity.evaluatedFoldCount).toBe(0);
   });
 
   it('keeps the held-out movie eligible while excluding training-rated and watched movies', () => {
