@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { Movie } from '../../data-access/tmdb/tmdb.models';
 import { WatchlistMovie } from '../../data-access/watchlist/watchlist.models';
 import { WatchlistService } from '../../data-access/watchlist/watchlist.service';
+import { UserDataBackupService } from '../../data-access/backup/user-data-backup.service';
 import { MovieCardComponent } from '../../shared/components/movie-card/movie-card';
 
 @Component({
@@ -18,8 +19,8 @@ import { MovieCardComponent } from '../../shared/components/movie-card/movie-car
           <p class="intro-copy">Save movies you want to remember and return to them whenever you are ready.</p>
         </div>
         <div class="watchlist-actions" aria-label="Watchlist file actions">
-          <button class="secondary-button" type="button" (click)="exportWatchlist()" [disabled]="!watchlistMovies().length">Export JSON</button>
-          <label class="secondary-button file-button" for="watchlist-import">Import JSON</label>
+          <button class="secondary-button" type="button" (click)="exportBackup()" [disabled]="!watchlistMovies().length">Export all data</button>
+          <label class="secondary-button file-button" for="watchlist-import">Import backup</label>
           <input id="watchlist-import" class="visually-hidden" type="file" accept="application/json,.json" (change)="importWatchlist($event)" />
         </div>
       </div>
@@ -50,6 +51,7 @@ export class WatchlistPage {
 
   protected readonly watchlistMovies = this.watchlist.movies;
   protected readonly feedback = signal<string | null>(null);
+  private readonly backup = inject(UserDataBackupService);
   protected readonly cardMovies = computed<readonly Movie[]>(() => this.watchlistMovies().map((movie) => this.toCardMovie(movie)));
 
   protected removeMovie(movieId: number): void {
@@ -58,15 +60,15 @@ export class WatchlistPage {
     }
   }
 
-  protected exportWatchlist(): void {
-    const blob = new Blob([this.watchlist.exportJson()], { type: 'application/json' });
+  protected exportBackup(): void {
+    const blob = new Blob([this.backup.exportJson()], { type: 'application/json' });
     const downloadUrl = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = downloadUrl;
-    link.download = 'moviemate-watchlist.json';
+    link.download = 'moviemate-backup.json';
     link.click();
     URL.revokeObjectURL(downloadUrl);
-    this.feedback.set('Watchlist exported successfully.');
+    this.feedback.set('All MovieMate data exported successfully.');
   }
 
   protected async importWatchlist(event: Event): Promise<void> {
@@ -76,10 +78,10 @@ export class WatchlistPage {
       return;
     }
 
-    const result = this.watchlist.importJson(await file.text());
-    this.feedback.set('message' in result
-      ? result.message
-      : `${result.importedCount} movie${result.importedCount === 1 ? '' : 's'} imported successfully.`);
+    const result = this.backup.importJson(await file.text());
+    this.feedback.set(result.success
+      ? `Backup imported. Added ${result.imported.watchlist} watchlist movies, ${result.imported.watchedHistory} watched movies and ${result.imported.ratings} ratings. Existing records were kept.`
+      : result.message);
     input.value = '';
   }
 
