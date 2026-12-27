@@ -4,6 +4,7 @@ export interface ImportedMovieRecord {
   readonly rowNumber: number;
   readonly title: string;
   readonly releaseYear: number | null;
+  readonly rating?: number | null;
   readonly source: ImportedFileFormat;
 }
 
