@@ -66,7 +66,7 @@ export class RecommendationService {
       .slice(0, 4);
     const requests = personalized
       ? [
-        ...[1, 2, 3].map((page) => this.tmdb.discoverMovies(page, positiveGenres)),
+        ...(positiveGenres.length ? [1, 2, 3].map((page) => this.tmdb.discoverMovies(page, positiveGenres)) : []),
         ...[1, 2, 3].map((page) => this.tmdb.discoverMovies(page)),
         ...[1, 2, 3].map((page) => this.tmdb.getPopularMoviesPage(page)),
         ...[1, 2].map((page) => this.tmdb.getCategoryMovies('top_rated', page)),
@@ -77,10 +77,10 @@ export class RecommendationService {
       ];
 
     return from(requests).pipe(
-      concatMap((request) => request.pipe(
+      mergeMap((request) => request.pipe(
         map((movies) => ({ movies, failed: false })),
         catchError(() => of({ movies: [] as readonly Movie[], failed: true })),
-      )),
+      ), 4),
       toArray(),
       map((results) => {
         if (results.length > 0 && results.every((result) => result.failed)) {
