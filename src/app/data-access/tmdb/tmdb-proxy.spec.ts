@@ -1,4 +1,4 @@
-import handler from '../../../../api/tmdb/[...]';
+import handler from '../../../../api/tmdb';
 
 describe('TMDB Vercel proxy', () => {
   const globalWithProcess = globalThis as unknown as { process: { env: Record<string, string | undefined> } };
@@ -10,16 +10,16 @@ describe('TMDB Vercel proxy', () => {
   });
 
   it('rejects unsupported methods and endpoints', async () => {
-    const methodResponse = await handler.fetch(new Request('https://moviemate.test/api/tmdb/movie/popular', { method: 'POST' }));
+    const methodResponse = await handler(new Request('https://moviemate.test/api/tmdb/movie/popular', { method: 'POST' }));
     expect(methodResponse.status).toBe(405);
 
-    const endpointResponse = await handler.fetch(new Request('https://moviemate.test/api/tmdb/config'));
+    const endpointResponse = await handler(new Request('https://moviemate.test/api/tmdb/config'));
     expect(endpointResponse.status).toBe(400);
   });
 
   it('rejects requests when the server environment is not configured', async () => {
     delete globalWithProcess.process.env['TMDB_READ_ACCESS_TOKEN'];
-    const response = await handler.fetch(new Request('https://moviemate.test/api/tmdb/[...]?path=movie%2Fpopular'));
+    const response = await handler(new Request('https://moviemate.test/api/tmdb/[...]?path=movie%2Fpopular'));
 
     expect(response.status).toBe(500);
     expect(await response.text()).toContain('not configured');
@@ -33,7 +33,7 @@ describe('TMDB Vercel proxy', () => {
       text: async () => '{"results":[]}',
     });
     vi.stubGlobal('fetch', fetchMock);
-    const response = await handler.fetch(new Request('https://moviemate.test/api/tmdb/[...]?path=discover%2Fmovie&page=2&with_genres=18%7C35'));
+    const response = await handler(new Request('https://moviemate.test/api/tmdb/[...]?path=discover%2Fmovie&page=2&with_genres=18%7C35'));
 
     expect(response.status).toBe(200);
     expect(await response.clone().text()).toBe('{"results":[]}');
@@ -49,7 +49,7 @@ describe('TMDB Vercel proxy', () => {
     globalWithProcess.process.env['TMDB_READ_ACCESS_TOKEN'] = 'server-only-test-token';
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('upstream unavailable')));
 
-    const response = await handler.fetch(new Request('https://moviemate.test/api/tmdb/[...]?path=movie%2Fpopular'));
+    const response = await handler(new Request('https://moviemate.test/api/tmdb/[...]?path=movie%2Fpopular'));
 
     expect(response.status).toBe(502);
     expect(await response.text()).not.toContain('server-only-test-token');
