@@ -36,9 +36,13 @@ describe('RecommendationService', () => {
   });
 
   it('continues gathering candidates when an individual TMDB page fails', () => {
-    const getPopularMoviesPage = jasmine.createSpy('getPopularMoviesPage').and.callFake((page: number) =>
-      page === 1 ? of([{ id: 101, title: 'Candidate', overview: '', posterUrl: null, releaseYear: 2024, voteAverage: 7 }]) : throwError(() => new Error('Page unavailable')),
-    );
+    const requestedPages: number[] = [];
+    const getPopularMoviesPage = (page: number) => {
+      requestedPages.push(page);
+      return page === 1
+        ? of([{ id: 101, title: 'Candidate', overview: '', posterUrl: null, releaseYear: 2024, voteAverage: 7 }])
+        : throwError(() => new Error('Page unavailable'));
+    };
     const service = configure({
       getPopularMoviesPage,
       getCategoryMovies: () => throwError(() => new Error('Top rated unavailable')),
@@ -48,7 +52,7 @@ describe('RecommendationService', () => {
 
     service.refresh();
 
-    expect(getPopularMoviesPage).toHaveBeenCalledTimes(5);
+    expect(requestedPages).toEqual([1, 2, 3, 4, 5]);
     expect(service.loading()).toBe(false);
     expect(service.errorMessage()).toBeNull();
   });
