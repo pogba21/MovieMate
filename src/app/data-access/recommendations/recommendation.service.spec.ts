@@ -35,6 +35,24 @@ describe('RecommendationService', () => {
     expect(service.errorMessage()).toBeNull();
   });
 
+  it('continues gathering candidates when an individual TMDB page fails', () => {
+    const getPopularMoviesPage = jasmine.createSpy('getPopularMoviesPage').and.callFake((page: number) =>
+      page === 1 ? of([{ id: 101, title: 'Candidate', overview: '', posterUrl: null, releaseYear: 2024, voteAverage: 7 }]) : throwError(() => new Error('Page unavailable')),
+    );
+    const service = configure({
+      getPopularMoviesPage,
+      getCategoryMovies: () => throwError(() => new Error('Top rated unavailable')),
+      discoverMovies: () => throwError(() => new Error('Discover unavailable')),
+      getMovieDetails: () => throwError(() => new Error('Details unavailable')),
+    });
+
+    service.refresh();
+
+    expect(getPopularMoviesPage).toHaveBeenCalledTimes(5);
+    expect(service.loading()).toBe(false);
+    expect(service.errorMessage()).toBeNull();
+  });
+
   it('exposes TMDB retrieval failures as a user-facing error', () => {
     const service = configure({ getPopularMoviesPage: () => throwError(() => new Error('TMDB unavailable')), getCategoryMovies: () => throwError(() => new Error('TMDB unavailable')), discoverMovies: () => throwError(() => new Error('TMDB unavailable')) });
     service.refresh();
