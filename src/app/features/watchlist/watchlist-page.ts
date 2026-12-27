@@ -19,9 +19,9 @@ import { MovieCardComponent } from '../../shared/components/movie-card/movie-car
           <p class="intro-copy">Save movies you want to remember and return to them whenever you are ready.</p>
         </div>
         <div class="watchlist-actions" aria-label="MovieMate backup file actions">
-          <button class="secondary-button" type="button" (click)="exportBackup()" [disabled]="!watchlistMovies().length">Export all data</button>
+          <button class="secondary-button" type="button" (click)="exportBackup()">Export all data</button>
           <label class="secondary-button file-button" for="watchlist-import">Import backup</label>
-          <input id="watchlist-import" class="visually-hidden" type="file" accept="application/json,.json" (change)="importWatchlist($event)" />
+          <input id="watchlist-import" class="visually-hidden" type="file" accept="application/json,.json" (change)="importBackup($event)" />
         </div>
       </div>
 
@@ -71,7 +71,7 @@ export class WatchlistPage {
     this.feedback.set('All MovieMate data exported successfully.');
   }
 
-  protected async importWatchlist(event: Event): Promise<void> {
+  protected async importBackup(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) {
