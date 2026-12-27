@@ -120,8 +120,10 @@ function aggregateResults(folds: readonly EvaluationFoldResult[]): OfflineEvalua
     },
     popularity: {
       algorithm: 'popularity',
-      metrics: averageMetrics(folds.map((fold) => fold.popularityMetrics)),
-      evaluatedFoldCount: folds.filter((fold) => fold.candidateRetrievalSuccess).length,
+      // Compare both algorithms on identical folds where the personalized profile is reliable.
+      // Cold-start popularity results remain available on each fold, but are not mixed into this aggregate.
+      metrics: averageMetrics(folds.filter((fold) => fold.status === 'evaluated').map((fold) => fold.popularityMetrics)),
+      evaluatedFoldCount: folds.filter((fold) => fold.status === 'evaluated').length,
     },
   };
 }
