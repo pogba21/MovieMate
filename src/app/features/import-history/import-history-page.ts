@@ -25,7 +25,7 @@ import { MovieCardComponent } from '../../shared/components/movie-card/movie-car
       <div class="upload-panel">
         <label class="upload-control" for="history-file">Choose a CSV file</label>
         <input id="history-file" type="file" accept=".csv,text/csv" (change)="selectFile($event)" />
-        <p class="support-copy">Supported exports: Letterboxd diary or watched CSV and IMDb ratings/watchlist CSV. Maximum file size: 5 MB.</p>
+        <p class="support-copy">Supported exports: Letterboxd diary/watched CSV and IMDb ratings/watchlist CSV. Ratings are imported when present (IMDb 1–10; Letterboxd 0.5–5 converted to 1–10). Maximum file size: 5 MB.</p>
       </div>
 
       @if (fileError()) { <p class="feedback error" role="alert">{{ fileError() }}</p> }
@@ -62,7 +62,7 @@ import { MovieCardComponent } from '../../shared/components/movie-card/movie-car
                 <article class="match-row">
                   <div class="match-copy">
                     <strong>{{ match.record.title }}</strong>
-                    <span>{{ match.record.releaseYear ?? 'Year unavailable' }} · {{ statusLabel(match) }}</span>
+                    <span>{{ match.record.releaseYear ?? 'Year unavailable' }} · {{ statusLabel(match) }}@if (match.record.rating !== null && match.record.rating !== undefined) { · Your rating: {{ match.record.rating }}/10 }</span>
                   </div>
                   @if (match.candidates.length) {
                     @if (selectedCandidate(match); as candidate) {
