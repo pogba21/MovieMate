@@ -10,7 +10,7 @@ const allowedQueryParameters: Readonly<Record<string, readonly string[]>> = {
   '/search/movie': ['include_adult', 'language', 'page', 'primary_release_year', 'query', 'region', 'year'],
 };
 
-export default async function handleRequest(request: Request): Promise<Response> {
+async function handleRequest(request: Request): Promise<Response> {
   let endpointForLog = 'unknown';
 
   try {
@@ -62,6 +62,8 @@ export default async function handleRequest(request: Request): Promise<Response>
     return jsonResponse({ error: 'TMDB could not be reached.' }, 502);
   }
 }
+
+export default { fetch: handleRequest };
 
 function jsonResponse(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
