@@ -60,6 +60,13 @@ describe('TmdbService', () => {
     request.flush({ page: 1, total_pages: 1, total_results: 0, results: [] });
   });
 
+  it('supports paginated movie search requests', () => {
+    service.searchMovies('space opera', 2).subscribe();
+    const request = http.expectOne('/api/tmdb/search/movie?query=space%20opera&page=2');
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    request.flush({ page: 2, total_pages: 500, total_results: 10000, results: [] });
+  });
+
   it('loads movie details with credits and maps director and cast data', () => {
     let result: unknown;
 
