@@ -7,22 +7,31 @@ describe('TMDB Vercel proxy', () => {
   afterEach(() => {
     if (originalToken === undefined) delete globalWithProcess.process.env['TMDB_READ_ACCESS_TOKEN'];
     else globalWithProcess.process.env['TMDB_READ_ACCESS_TOKEN'] = originalToken;
+    vi.unstubAllGlobals();
   });
 
-  it('rejects unsupported methods and endpoints', async () => {
-    const methodResponse = await handler(new Request('https://moviemate.test/api/tmdb/movie/popular', { method: 'POST' }));
-    expect(methodResponse.status).toBe(405);
+  async function invoke(url: string, method = 'GET') {
+    const headers: Record<string, string> = {};
+    let body = '';
+    const response = {
+      statusCode: 200,
+      setHeader(name: string, value: string) { headers[name] = value; },
+      end(value = '') { body = value; },
+    };
+    await handler({ method, url }, response);
+    return { status: response.statusCode, headers, body };
+  }
 
-    const endpointResponse = await handler(new Request('https://moviemate.test/api/tmdb/config'));
-    expect(endpointResponse.status).toBe(400);
+  it('rejects unsupported methods and endpoints', async () => {
+    expect((await invoke('/api/tmdb/movie/popular', 'POST')).status).toBe(405);
+    expect((await invoke('/api/tmdb/config')).status).toBe(400);
   });
 
   it('rejects requests when the server environment is not configured', async () => {
     delete globalWithProcess.process.env['TMDB_READ_ACCESS_TOKEN'];
-    const response = await handler(new Request('https://moviemate.test/api/tmdb/[...]?path=movie%2Fpopular'));
-
+    const response = await invoke('/api/tmdb?path=movie%2Fpopular');
     expect(response.status).toBe(500);
-    expect(await response.text()).toContain('not configured');
+    expect(response.body).toContain('not configured');
   });
 
   it('forwards an allowed request and upstream response without exposing the token', async () => {
@@ -33,26 +42,21 @@ describe('TMDB Vercel proxy', () => {
       text: async () => '{"results":[]}',
     });
     vi.stubGlobal('fetch', fetchMock);
-    const response = await handler(new Request('https://moviemate.test/api/tmdb/[...]?path=discover%2Fmovie&page=2&with_genres=18%7C35'));
-
+    const response = await invoke('/api/tmdb?path=discover%2Fmovie&page=2&with_genres=18%7C35');
     expect(response.status).toBe(200);
-    expect(await response.clone().text()).toBe('{"results":[]}');
+    expect(response.body).toBe('{"results":[]}');
     expect(fetchMock).toHaveBeenCalledWith(
       'https://api.themoviedb.org/3/discover/movie?page=2&with_genres=18%7C35',
       expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer server-only-test-token' }) }),
     );
-    expect(await response.text()).not.toContain('server-only-test-token');
-    vi.unstubAllGlobals();
+    expect(response.body).not.toContain('server-only-test-token');
   });
 
   it('returns a safe gateway error when TMDB cannot be reached', async () => {
     globalWithProcess.process.env['TMDB_READ_ACCESS_TOKEN'] = 'server-only-test-token';
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('upstream unavailable')));
-
-    const response = await handler(new Request('https://moviemate.test/api/tmdb/[...]?path=movie%2Fpopular'));
-
+    const response = await invoke('/api/tmdb?path=movie%2Fpopular');
     expect(response.status).toBe(502);
-    expect(await response.text()).not.toContain('server-only-test-token');
-    vi.unstubAllGlobals();
+    expect(response.body).not.toContain('server-only-test-token');
   });
 });
