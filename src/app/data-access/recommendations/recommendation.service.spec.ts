@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { buildPreferenceProfile } from '../preferences/preference-profile';
 import { PreferenceProfileService } from '../preferences/preference-profile.service';
 import { RatingService } from '../ratings/rating.service';
@@ -55,6 +55,41 @@ describe('RecommendationService', () => {
     expect(requestedPages).toEqual([1, 2, 3, 4, 5]);
     expect(service.loading()).toBe(false);
     expect(service.errorMessage()).toBeNull();
+  });
+
+  it('fetches recommendation candidate pages with a maximum of four requests in flight', () => {
+    const pending: Subject<readonly never[]>[] = [];
+    let active = 0;
+    let maxActive = 0;
+    const request = () => new Observable<readonly never[]>((subscriber) => {
+      active++;
+      maxActive = Math.max(maxActive, active);
+      const subject = new Subject<readonly never[]>();
+      pending.push(subject);
+      const subscription = subject.subscribe({
+        next: (value) => subscriber.next(value),
+        error: (error) => subscriber.error(error),
+        complete: () => subscriber.complete(),
+      });
+      return () => { active--; subscription.unsubscribe(); };
+    });
+    const service = configure({
+      getPopularMoviesPage: request,
+      getCategoryMovies: request,
+      discoverMovies: request,
+    });
+
+    service.refresh();
+    expect(pending.length).toBe(4);
+    expect(maxActive).toBe(4);
+
+    while (pending.length) {
+      const batch = pending.splice(0);
+      batch.forEach((subject) => { subject.next([]); subject.complete(); });
+    }
+
+    expect(service.loading()).toBe(false);
+    expect(maxActive).toBe(4);
   });
 
   it('exposes TMDB retrieval failures as a user-facing error', () => {
