@@ -11,12 +11,10 @@ import {
 } from './tmdb.models';
 
 type TmdbErrorKind = 'configuration' | 'network' | 'api';
+export type MovieCategory = 'popular' | 'top_rated' | 'now_playing' | 'upcoming';
 
 export class TmdbServiceError extends Error {
-  constructor(
-    readonly kind: TmdbErrorKind,
-    message: string,
-  ) {
+  constructor(readonly kind: TmdbErrorKind, message: string) {
     super(message);
     this.name = 'TmdbServiceError';
   }
@@ -38,6 +36,10 @@ export class TmdbService {
     return this.getMovies('/movie/popular', { page: String(page) });
   }
 
+  getCategoryMovies(category: MovieCategory, page = 1): Observable<readonly Movie[]> {
+    return this.getMovies(`/movie/${category}`, { page: String(page) });
+  }
+
   discoverMovies(page: number, genreIds: readonly number[] = []): Observable<readonly Movie[]> {
     const params: Record<string, string> = {
       page: String(page),
@@ -45,9 +47,7 @@ export class TmdbService {
       include_adult: 'false',
       language: 'en-US',
     };
-    if (genreIds.length) {
-      params['with_genres'] = genreIds.join('|');
-    }
+    if (genreIds.length) params['with_genres'] = genreIds.join('|');
     return this.getMovies('/discover/movie', params);
   }
 
@@ -86,7 +86,6 @@ export class TmdbService {
 
   private toMovie(movie: TmdbMovieResult): Movie {
     const year = movie.release_date ? Number(movie.release_date.slice(0, 4)) : NaN;
-
     return {
       id: movie.id,
       title: movie.title,
@@ -102,7 +101,6 @@ export class TmdbService {
   private toMovieDetails(movie: TmdbMovieDetailsResponse): MovieDetails {
     const year = movie.release_date ? Number(movie.release_date.slice(0, 4)) : NaN;
     const director = movie.credits.crew.find((member) => member.job === 'Director')?.name ?? null;
-
     return {
       id: movie.id,
       title: movie.title,
@@ -116,16 +114,10 @@ export class TmdbService {
       runtimeMinutes: movie.runtime,
       genres: movie.genres.map((genre) => genre.name),
       director,
-      cast: movie.credits.cast
-        .slice()
-        .sort((first, second) => first.order - second.order)
-        .slice(0, 8)
-        .map((member): MovieCastMember => ({
-          id: member.id,
-          name: member.name,
-          character: member.character,
-          profileUrl: this.imageUrlFor(member.profile_path, 'w185'),
-        })),
+      cast: movie.credits.cast.slice().sort((first, second) => first.order - second.order).slice(0, 8).map((member): MovieCastMember => ({
+        id: member.id, name: member.name, character: member.character,
+        profileUrl: this.imageUrlFor(member.profile_path, 'w185'),
+      })),
       productionCompanies: movie.production_companies.map((company) => company.name),
       keywords: movie.keywords?.keywords.map((keyword) => keyword.name) ?? [],
       ...(movie.vote_count === undefined ? {} : { voteCount: movie.vote_count }),
@@ -138,14 +130,10 @@ export class TmdbService {
   }
 
   private toServiceError(error: unknown): TmdbServiceError {
-    if (error instanceof TmdbServiceError) {
-      return error;
-    }
-
+    if (error instanceof TmdbServiceError) return error;
     if (error instanceof HttpErrorResponse && error.status === 0) {
       return new TmdbServiceError('network', 'TMDB could not be reached. Check your connection and try again.');
     }
-
     return new TmdbServiceError('api', 'TMDB could not load movies right now. Please try again.');
   }
 }
