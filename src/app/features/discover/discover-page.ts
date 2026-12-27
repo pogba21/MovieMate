@@ -6,6 +6,7 @@ import { MovieCategory, TmdbService, TmdbServiceError } from '../../data-access/
 import { Movie } from '../../data-access/tmdb/tmdb.models';
 import { MovieCardComponent } from '../../shared/components/movie-card/movie-card';
 
+const MAX_TMDB_PAGES = 500; // TMDB caps discover/search pagination at 500 pages (20 results per page).
 const CATEGORIES: readonly { id: MovieCategory; label: string }[] = [
   { id: 'popular', label: 'Popular' }, { id: 'top_rated', label: 'Top Rated' },
   { id: 'now_playing', label: 'Now Playing' }, { id: 'upcoming', label: 'Upcoming' },
@@ -71,13 +72,11 @@ const GENRES = [
         <div class="movie-grid" aria-live="polite">
           @for (movie of movies(); track movie.id) { <app-movie-card [movie]="movie" /> }
         </div>
-        @if (!searchControl.value.trim()) {
-          <div class="load-more-area">
+        <div class="load-more-area">
             @if (loadMoreError()) { <p class="load-more-error" role="alert">{{ loadMoreError() }}</p> }
-            <button type="button" class="load-more-button" [disabled]="loadingMore()" (click)="loadMore()">{{ loadingMore() ? 'Loading…' : 'Discover more movies' }}</button>
-            <p class="load-more-hint">There is always another great film to find.</p>
+            <button type="button" class="load-more-button" [disabled]="loadingMore()" (click)="loadMore()">{{ loadingMore() ? 'Loading…' : searchControl.value.trim() ? 'Load more search results' : 'Discover more movies' }}</button>
+            <p class="load-more-hint">Browse up to 10,000 results in each TMDB category, genre or search.</p>
           </div>
-        }
       }
       <p class="tmdb-attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
     </section>
@@ -137,7 +136,7 @@ export class DiscoverPage {
       this.loading.set(true);
       this.errorMessage.set(null);
       this.missingConfiguration.set(false);
-      this.tmdb.searchMovies(query).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      this.tmdb.searchMovies(query, 1).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (movies) => { if (version !== this.requestVersion) return; this.movies.set(movies); this.loading.set(false); },
         error: (error: unknown) => { if (version === this.requestVersion) this.handleError(error); },
       });
@@ -147,12 +146,13 @@ export class DiscoverPage {
   }
 
   protected loadMore(): void {
-    if (this.loadingMore() || this.searchControl.value.trim()) return;
+    if (this.loadingMore() || this.page >= MAX_TMDB_PAGES) return;
     this.loadingMore.set(true); this.loadMoreError.set(null);
     const version = this.requestVersion;
     const nextPage = this.page + 1;
     const genre = this.activeGenre();
-    const request$ = genre ? this.tmdb.discoverMovies(nextPage, [genre]) : this.tmdb.getCategoryMovies(this.activeCategory(), nextPage);
+    const query = this.searchControl.value.trim();
+    const request$ = query ? this.tmdb.searchMovies(query, nextPage) : genre ? this.tmdb.discoverMovies(nextPage, [genre]) : this.tmdb.getCategoryMovies(this.activeCategory(), nextPage);
     request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (moreMovies) => {
         if (version !== this.requestVersion) return;
