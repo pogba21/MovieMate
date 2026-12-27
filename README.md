@@ -7,7 +7,7 @@ MovieMate is a movie discovery and recommendation web application. It lets users
 
 ## Features
 
-- **Discover movies:** browse popular titles and search the TMDB catalogue.
+- **Discover movies:** browse popular, top-rated, now-playing and upcoming titles, filter by genre, and search the TMDB catalogue. Category, genre and search results are paginated, allowing up to 500 pages (up to 10,000 results) per TMDB query without loading the full catalogue into the browser at once.
 - **Movie details:** view synopsis, release information, runtime, genres, director, cast, production companies and TMDB community rating.
 - **Personal watchlist:** add and remove titles, with a complete MovieMate JSON backup/import that includes the watchlist, watched history and personal ratings.
 - **Watched-history import:** upload a Letterboxd diary/watched CSV or IMDb ratings/watchlist CSV. MovieMate parses the file, searches for possible TMDB matches, lets the user review and confirm each match, and saves confirmed movies to watched history. When ratings are present, IMDb ratings are imported directly on a 1–10 scale and Letterboxd half-star ratings are converted from 0.5–5 to 1–10.
@@ -21,7 +21,7 @@ MovieMate uses a content-based recommendation approach.
 
 1. A preference profile is built from the user's movie ratings. The influence of each rating is calculated relative to the neutral midpoint of 5/10.
 2. Movie metadata from TMDB is compared with the positive and negative profile signals. The current scoring weights are: genres 28%, keywords 22%, directors 18%, actors 18%, release periods 8%, and TMDB quality 6%.
-3. The service gathers a bounded candidate set from TMDB discovery/popular results and loads detailed metadata for candidates.
+3. The service gathers a broader candidate pool across multiple pages of personalized discovery, general discovery, popular and top-rated TMDB results. It loads detailed metadata for a bounded shortlist (up to 30 movies, with four detail requests in flight) to balance recommendation variety and API responsiveness.
 4. Movies already present in the watched history, ratings or watchlist are excluded.
 5. The highest-scoring results are selected with a diversity adjustment that discourages an overly repetitive list (for example, the same director, overlapping genres or the same franchise).
 6. Each personalized recommendation includes an explanation based on the strongest matching or negative signals. When there are too few ratings for a reliable profile, popular fallback suggestions are shown instead.
