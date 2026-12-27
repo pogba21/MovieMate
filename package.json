@@ -10,6 +10,7 @@
     "test": "ng test"
   },
   "private": true,
+  "type": "module",
   "packageManager": "npm@11.19.0",
   "dependencies": {
     "@angular/common": "^22.3.0",
@@ -29,6 +30,6 @@
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
     "vitest": "^5.0.0"
-  },
-  "type": "module"
+  }
+  
 }
