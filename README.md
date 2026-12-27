@@ -28,6 +28,10 @@ MovieMate uses a content-based recommendation approach.
 
 The weights and threshold are implementation choices in the source code and can be reviewed in `src/app/data-access/recommendations/recommendation-engine.ts` and `src/app/data-access/preferences/preference-profile.ts`.
 
+## AI use disclosure
+
+AI assistance was used during planning, implementation, debugging, testing and documentation. The tools supported selected coding and reasoning tasks; suggestions were reviewed and adapted as part of the project workflow. See [AI Usage Disclosure](./AI_USAGE.md) for details.
+
 ## Technology
 
 - Angular and TypeScript
