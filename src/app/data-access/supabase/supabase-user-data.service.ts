@@ -114,7 +114,10 @@ export class SupabaseUserDataService {
 
   private upsert(table: string, rows: readonly object[], headers: HttpHeaders): Observable<unknown> {
     if (!rows.length) return of(null);
-    return this.http.post(this.endpoint(table), rows, {
+    const userId = this.auth.session()?.user.id;
+    if (!userId) throw new Error('Sign in before syncing MovieMate data.');
+    const payload = rows.map((row) => ({ ...row, user_id: userId }));
+    return this.http.post(this.endpoint(table), payload, {
       headers: headers.set('Prefer', 'resolution=merge-duplicates,return=minimal'),
       params: { on_conflict: 'user_id,movie_id' },
     });
