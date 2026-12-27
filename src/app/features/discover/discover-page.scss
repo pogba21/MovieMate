@@ -22,3 +22,10 @@ h1 { color: var(--color-text-primary); font-size: clamp(2.5rem, 7vw, 5rem); lett
 @media (max-width: 64rem) { .movie-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 48rem) { .movie-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 34rem) { .movie-grid { gap: 1.5rem .75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); } .results-heading { margin-top: 3rem; } }
+
+.load-more-area { align-items: center; display: flex; flex-direction: column; gap: .65rem; margin: 2.5rem 0 0; }
+.load-more-button { background: var(--color-surface-raised); border: 1px solid var(--color-accent); border-radius: .55rem; color: var(--color-text-primary); cursor: pointer; font: inherit; font-weight: 700; padding: .8rem 1.35rem; transition: background .2s ease, transform .2s ease; }
+.load-more-button:hover:not(:disabled) { background: rgba(233,154,107,.14); transform: translateY(-2px); }
+.load-more-button:disabled { cursor: wait; opacity: .65; }
+.load-more-hint, .load-more-error { color: var(--color-text-secondary); font-size: .8rem; margin: 0; }
+.load-more-error { color: var(--color-accent); }
