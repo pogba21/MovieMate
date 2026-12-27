@@ -35,6 +35,21 @@ export class WatchedHistoryService {
     return this.isValidId(movieId) && this.movies().some((movie) => movie.id === movieId);
   }
 
+  isValidImportMovies(value: unknown): value is readonly WatchedMovie[] {
+    return Array.isArray(value) && value.every((movie) => this.isValidMovie(movie));
+  }
+
+  importMovies(movies: readonly WatchedMovie[]): number {
+    if (!this.isValidImportMovies(movies)) return -1;
+    const existingIds = new Set(this.movies().map((movie) => movie.id));
+    const additions = this.unique(movies).filter((movie) => !existingIds.has(movie.id));
+    if (!additions.length) return 0;
+    const updated = [...this.movies(), ...additions];
+    this.writeStorage(updated);
+    this.movies.set(updated);
+    return additions.length;
+  }
+
   static fromMovie(movie: Movie): WatchedMovie {
     return {
       id: movie.id,
