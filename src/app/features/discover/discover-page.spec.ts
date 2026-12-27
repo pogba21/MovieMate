@@ -8,16 +8,15 @@ import { DiscoverPage } from './discover-page';
 describe('DiscoverPage', () => {
   let fixture: ComponentFixture<DiscoverPage>;
   const movie: Movie = {
-    id: 101,
-    title: 'Test Film',
-    overview: 'A test overview',
+    id: 101, title: 'Test Film', overview: 'A test overview',
     posterUrl: 'https://image.tmdb.org/t/p/w500/poster.jpg',
-    releaseYear: 2025,
-    voteAverage: 8.4,
+    releaseYear: 2025, voteAverage: 8.4,
   };
   const tmdb = {
     getPopularMovies: () => of([movie]),
     getPopularMoviesPage: () => of([movie]),
+    getCategoryMovies: () => of([movie]),
+    discoverMovies: () => of([movie]),
     searchMovies: () => of([movie]),
   };
 
@@ -29,19 +28,33 @@ describe('DiscoverPage', () => {
     fixture = TestBed.createComponent(DiscoverPage);
   });
 
-  it('renders the search control and TMDB attribution', () => {
+  it('renders category browsing, genre filters, search and TMDB attribution', () => {
     fixture.detectChanges();
-
+    const text = fixture.nativeElement.textContent as string;
     expect(fixture.nativeElement.querySelector('#movie-search')).toBeTruthy();
-    expect(fixture.nativeElement.textContent).toContain('This product uses the TMDB API but is not endorsed or certified by TMDB.');
+    expect(text).toContain('Popular');
+    expect(text).toContain('Top Rated');
+    expect(text).toContain('Now Playing');
+    expect(text).toContain('Upcoming');
+    expect(text).toContain('Explore by genre');
+    expect(text).toContain('This product uses the TMDB API but is not endorsed or certified by TMDB.');
   });
 
   it('renders movies returned by the service after the initial debounce', async () => {
     fixture.detectChanges();
     await new Promise((resolve) => setTimeout(resolve, 400));
     fixture.detectChanges();
-
     expect(fixture.nativeElement.textContent).toContain('Test Film');
     expect(fixture.nativeElement.textContent).toContain('2025');
+  });
+
+  it('loads a genre when a genre chip is selected', async () => {
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    fixture.detectChanges();
+    const actionChip = [...fixture.nativeElement.querySelectorAll('button')].find((button: HTMLButtonElement) => button.textContent.trim() === 'Action') as HTMLButtonElement;
+    actionChip.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Action movies');
   });
 });
