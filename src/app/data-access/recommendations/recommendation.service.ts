@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { EMPTY, Observable, catchError, concatMap, finalize, from, map, toArray } from 'rxjs';
+import { EMPTY, Observable, catchError, concatMap, finalize, from, map, mergeMap, toArray } from 'rxjs';
 import { PreferenceProfileService } from '../preferences/preference-profile.service';
 import { RatingService } from '../ratings/rating.service';
 import { TmdbService } from '../tmdb/tmdb.service';
@@ -40,9 +40,9 @@ export class RecommendationService {
     const excludedIds = this.excludedIds();
 
     this.candidateRequests(profile.isReliable).pipe(
-      map((movies) => this.uniqueMovies(movies).filter((movie) => !excludedIds.has(movie.id)).slice(0, 18)),
+      map((movies) => this.uniqueMovies(movies).filter((movie) => !excludedIds.has(movie.id)).slice(0, 30)),
       concatMap((movies) => from(movies).pipe(
-        concatMap((movie) => this.tmdb.getMovieDetails(movie.id).pipe(catchError(() => EMPTY))),
+        mergeMap((movie) => this.tmdb.getMovieDetails(movie.id).pipe(catchError(() => EMPTY)), 4),
         toArray(),
       )),
       map((details) => buildRecommendations(details, profile, excludedIds, { maxResults: 8 })),
@@ -66,11 +66,15 @@ export class RecommendationService {
       .slice(0, 4);
     const requests = personalized
       ? [
-        this.tmdb.discoverMovies(1, positiveGenres),
-        this.tmdb.discoverMovies(2),
-        this.tmdb.getPopularMoviesPage(1),
+        ...[1, 2, 3].map((page) => this.tmdb.discoverMovies(page, positiveGenres)),
+        ...[1, 2, 3].map((page) => this.tmdb.discoverMovies(page)),
+        ...[1, 2, 3].map((page) => this.tmdb.getPopularMoviesPage(page)),
+        ...[1, 2].map((page) => this.tmdb.getCategoryMovies('top_rated', page)),
       ]
-      : [this.tmdb.getPopularMoviesPage(1), this.tmdb.getPopularMoviesPage(2)];
+      : [
+        ...[1, 2, 3, 4, 5].map((page) => this.tmdb.getPopularMoviesPage(page)),
+        ...[1, 2, 3].map((page) => this.tmdb.getCategoryMovies('top_rated', page)),
+      ];
 
     return from(requests).pipe(concatMap((request) => request), toArray(), map((pages) => pages.flat()));
   }
