@@ -27,7 +27,7 @@ describe('RecommendationService', () => {
   }
 
   it('handles an empty TMDB candidate pool without throwing', () => {
-    const service = configure({ getPopularMoviesPage: () => of([]), discoverMovies: () => of([]) });
+    const service = configure({ getPopularMoviesPage: () => of([]), getCategoryMovies: () => of([]), discoverMovies: () => of([]) });
     service.refresh();
 
     expect(service.loading()).toBe(false);
@@ -36,7 +36,7 @@ describe('RecommendationService', () => {
   });
 
   it('exposes TMDB retrieval failures as a user-facing error', () => {
-    const service = configure({ getPopularMoviesPage: () => throwError(() => new Error('TMDB unavailable')), discoverMovies: () => throwError(() => new Error('TMDB unavailable')) });
+    const service = configure({ getPopularMoviesPage: () => throwError(() => new Error('TMDB unavailable')), getCategoryMovies: () => throwError(() => new Error('TMDB unavailable')), discoverMovies: () => throwError(() => new Error('TMDB unavailable')) });
     service.refresh();
 
     expect(service.loading()).toBe(false);
