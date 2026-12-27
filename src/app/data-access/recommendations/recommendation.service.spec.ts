@@ -62,6 +62,6 @@ describe('RecommendationService', () => {
     service.refresh();
 
     expect(service.loading()).toBe(false);
-    expect(service.errorMessage()).toBe('TMDB unavailable');
+    expect(service.errorMessage()).toBe('TMDB could not load recommendation candidates. Please try again.');
   });
 });
