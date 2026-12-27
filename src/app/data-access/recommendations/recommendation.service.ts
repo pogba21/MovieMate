@@ -76,7 +76,19 @@ export class RecommendationService {
         ...[1, 2, 3].map((page) => this.tmdb.getCategoryMovies('top_rated', page)),
       ];
 
-    return from(requests).pipe(concatMap((request) => request), toArray(), map((pages) => pages.flat()));
+    return from(requests).pipe(
+      concatMap((request) => request.pipe(
+        map((movies) => ({ movies, failed: false })),
+        catchError(() => of({ movies: [] as readonly Movie[], failed: true })),
+      )),
+      toArray(),
+      map((results) => {
+        if (results.length > 0 && results.every((result) => result.failed)) {
+          throw new Error('TMDB could not load recommendation candidates. Please try again.');
+        }
+        return results.flatMap((result) => result.movies);
+      }),
+    );
   }
 
   private excludedIds(): ReadonlySet<number> {
