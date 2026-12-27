@@ -25,6 +25,7 @@ describe('DiscoverPage', () => {
   };
 
   beforeEach(async () => {
+    tmdb.getCategoryMoviePage = () => of(page);
     await TestBed.configureTestingModule({
       imports: [DiscoverPage],
       providers: [provideRouter([]), { provide: TmdbService, useValue: tmdb }],
