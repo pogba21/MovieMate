@@ -13,6 +13,13 @@ import {
 type TmdbErrorKind = 'configuration' | 'network' | 'api';
 export type MovieCategory = 'popular' | 'top_rated' | 'now_playing' | 'upcoming';
 
+export interface MoviePage {
+  readonly results: readonly Movie[];
+  readonly page: number;
+  readonly totalPages: number;
+  readonly totalResults: number;
+}
+
 export class TmdbServiceError extends Error {
   constructor(readonly kind: TmdbErrorKind, message: string) {
     super(message);
@@ -25,7 +32,7 @@ export class TmdbService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = '/api/tmdb';
   private readonly imageUrl = 'https://image.tmdb.org/t/p/w500';
-  private readonly moviesCache = new Map<string, Observable<readonly Movie[]>>();
+  private readonly moviesCache = new Map<string, Observable<MoviePage>>();
   private readonly detailsCache = new Map<number, Observable<MovieDetails>>();
 
   getPopularMovies(): Observable<readonly Movie[]> {
@@ -37,10 +44,18 @@ export class TmdbService {
   }
 
   getCategoryMovies(category: MovieCategory, page = 1): Observable<readonly Movie[]> {
-    return this.getMovies(`/movie/${category}`, { page: String(page) });
+    return this.getCategoryMoviePage(category, page).pipe(map((response) => response.results));
+  }
+
+  getCategoryMoviePage(category: MovieCategory, page = 1): Observable<MoviePage> {
+    return this.getMoviePage(`/movie/${category}`, { page: String(page) });
   }
 
   discoverMovies(page: number, genreIds: readonly number[] = []): Observable<readonly Movie[]> {
+    return this.discoverMoviePage(page, genreIds).pipe(map((response) => response.results));
+  }
+
+  discoverMoviePage(page: number, genreIds: readonly number[] = []): Observable<MoviePage> {
     const params: Record<string, string> = {
       page: String(page),
       sort_by: 'popularity.desc',
@@ -48,11 +63,15 @@ export class TmdbService {
       language: 'en-US',
     };
     if (genreIds.length) params['with_genres'] = genreIds.join('|');
-    return this.getMovies('/discover/movie', params);
+    return this.getMoviePage('/discover/movie', params);
   }
 
   searchMovies(query: string, page = 1): Observable<readonly Movie[]> {
-    return this.getMovies('/search/movie', { query: query.trim(), page: String(page) });
+    return this.searchMoviePage(query, page).pipe(map((response) => response.results));
+  }
+
+  searchMoviePage(query: string, page = 1): Observable<MoviePage> {
+    return this.getMoviePage('/search/movie', { query: query.trim(), page: String(page) });
   }
 
   getMovieDetails(movieId: number): Observable<MovieDetails> {
@@ -71,12 +90,21 @@ export class TmdbService {
   }
 
   private getMovies(path: string, params?: Record<string, string>): Observable<readonly Movie[]> {
+    return this.getMoviePage(path, params).pipe(map((response) => response.results));
+  }
+
+  private getMoviePage(path: string, params?: Record<string, string>): Observable<MoviePage> {
     const cacheKey = `${path}?${Object.entries(params ?? {}).sort(([first], [second]) => first.localeCompare(second)).map(([key, value]) => `${key}=${value}`).join('&')}`;
     const cached = this.moviesCache.get(cacheKey);
     if (cached) return cached;
 
     const request$ = this.http.get<TmdbMoviePageResponse>(`${this.apiUrl}${path}`, { params }).pipe(
-      map((response) => response.results.map((movie) => this.toMovie(movie))),
+      map((response): MoviePage => ({
+        results: response.results.map((movie) => this.toMovie(movie)),
+        page: response.page,
+        totalPages: Math.min(response.total_pages, 500),
+        totalResults: response.total_results,
+      })),
       catchError((error: unknown) => throwError(() => this.toServiceError(error))),
       shareReplay({ bufferSize: 1, refCount: false }),
     );
