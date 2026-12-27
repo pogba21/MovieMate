@@ -1,7 +1,9 @@
 import { Component, inject, signal } from '@angular/core';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { switchMap } from 'rxjs';
 import { SupabaseAuthService } from '../../data-access/supabase/supabase-auth.service';
+import { SupabaseUserDataService } from '../../data-access/supabase/supabase-user-data.service';
 
 @Component({
   imports: [ReactiveFormsModule, RouterLink],
@@ -11,6 +13,7 @@ import { SupabaseAuthService } from '../../data-access/supabase/supabase-auth.se
 export class AuthPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly auth = inject(SupabaseAuthService);
+  private readonly userData = inject(SupabaseUserDataService);
   private readonly router = inject(Router);
 
   readonly isSignUp = signal(false);
@@ -42,7 +45,15 @@ export class AuthPage {
       next: (session) => {
         this.isSubmitting.set(false);
         if (session) {
-          void this.router.navigateByUrl('/discover');
+          this.userData.downloadAndMergeCloudData().pipe(
+            switchMap(() => this.userData.uploadLocalData()),
+          ).subscribe({
+            next: () => { window.location.assign('/discover'); },
+            error: (syncError: Error) => {
+              this.isSubmitting.set(false);
+              this.error.set('Signed in, but cloud sync failed: ' + syncError.message);
+            },
+          });
         } else {
           this.message.set('Account created. Check your email to confirm your address, then sign in.');
         }
