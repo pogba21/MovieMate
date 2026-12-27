@@ -52,7 +52,7 @@ describe('DiscoverPage', () => {
     fixture.detectChanges();
     await new Promise((resolve) => setTimeout(resolve, 350));
     fixture.detectChanges();
-    const actionChip = [...fixture.nativeElement.querySelectorAll('button')].find((button: HTMLButtonElement) => button.textContent.trim() === 'Action') as HTMLButtonElement;
+    const actionChip = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).find((button) => (button.textContent ?? '').trim() === 'Action') as HTMLButtonElement;
     actionChip.click();
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Action movies');
