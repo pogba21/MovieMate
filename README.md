@@ -10,7 +10,7 @@ MovieMate is a movie discovery and recommendation web application. It lets users
 - **Discover movies:** browse popular titles and search the TMDB catalogue.
 - **Movie details:** view synopsis, release information, runtime, genres, director, cast, production companies and TMDB community rating.
 - **Personal watchlist:** add and remove titles, with a complete MovieMate JSON backup/import that includes the watchlist, watched history and personal ratings.
-- **Watched-history import:** upload a Letterboxd diary/watched CSV or IMDb ratings/watchlist CSV. MovieMate parses the file, searches for possible TMDB matches, lets the user review and confirm each match, and then saves confirmed movies to watched history.
+- **Watched-history import:** upload a Letterboxd diary/watched CSV or IMDb ratings/watchlist CSV. MovieMate parses the file, searches for possible TMDB matches, lets the user review and confirm each match, and saves confirmed movies to watched history. When ratings are present, IMDb ratings are imported directly on a 1–10 scale and Letterboxd half-star ratings are converted from 0.5–5 to 1–10.
 - **Personal ratings:** rate a movie from 1 to 10. Your rating is stored separately from the TMDB community rating.
 - **Taste profile and recommendations:** ratings are used to identify positive and negative preference signals across genres, keywords, directors, actors and release decades. The recommendation engine scores candidate movies, provides explanations, excludes movies already rated, watched or saved, and applies a diversity adjustment.
 - **Cold-start recommendations:** before a reliable profile exists, the application displays popular fallback suggestions. The current implementation considers a profile reliable after at least three rated movies.
@@ -95,9 +95,9 @@ The Vercel function in `api/tmdb/[...path].ts` handles TMDB requests server-side
 
 The current application stores watchlist items, personal ratings and watched history in browser local storage. These records are local to the browser/device and are not currently synchronized through a user account or remote database.
 
-The Watchlist page provides a versioned JSON backup of the watchlist, personal ratings and watched history. Import validates the complete backup before changing data, merges records by movie ID, and keeps existing records rather than overwriting them. Older watchlist-only JSON exports are still accepted. CSV import is a separate flow for adding watched movies from Letterboxd or IMDb exports.
+The Watchlist page provides a versioned JSON backup of the watchlist, personal ratings and watched history. Import validates the complete backup before changing data, merges records by movie ID, and keeps existing records rather than overwriting them. Older watchlist-only JSON exports are still accepted. CSV import is a separate flow for adding watched movies and any available personal ratings from Letterboxd or IMDb exports.
 
-Supabase authentication/database synchronization and complete backup/restore of watchlist, ratings and watched history are not described as implemented in this version.
+Supabase authentication and remote database synchronization are not implemented in this version; user data remains local to the browser/device.
 
 ## Testing
 
