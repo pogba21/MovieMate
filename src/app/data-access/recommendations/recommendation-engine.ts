@@ -198,5 +198,6 @@ function normalize(value: string): string {
 }
 
 function franchiseKey(title: string): string {
-  return normalize(title.split(/[:(]/)[0]).split(/\s+/).slice(0, 2).join(' ');
+  const franchisePrefix = title.split(/[:(]/)[0];
+  return franchisePrefix.length < title.length ? normalize(franchisePrefix) : '';
 }
