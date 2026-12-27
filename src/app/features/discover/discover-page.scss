@@ -1,10 +1,10 @@
 .discover-page { max-width: 78rem; }
-.discover-hero { align-items: center; background: radial-gradient(ellipse at 82% 48%, rgba(233,154,107,.16), transparent 34%), linear-gradient(120deg, #292323, #1c1919 72%); border: 1px solid var(--color-border); border-radius: 1.25rem; display: flex; justify-content: space-between; min-height: 19rem; overflow: hidden; padding: clamp(1.5rem, 5vw, 4rem); position: relative; }
+.discover-hero { align-items: center; background: radial-gradient(ellipse at 82% 48%, rgba(233,154,107,.16), transparent 34%), linear-gradient(120deg, #292323, #1c1919 72%); border: 1px solid var(--color-border); border-radius: 1.25rem; display: flex; justify-content: space-between; min-height: 15.5rem; overflow: hidden; padding: clamp(1.35rem, 4vw, 3rem); position: relative; }
 .hero-copy { position: relative; z-index: 1; }
 .eyebrow, .section-kicker { color: var(--color-accent); font-size: .72rem; font-weight: 800; letter-spacing: .16em; margin: 0 0 1rem; text-transform: uppercase; }
-h1 { color: var(--color-text-primary); font-size: clamp(2.5rem, 6vw, 4.7rem); letter-spacing: -.065em; line-height: .99; margin: 0; }
+h1 { color: var(--color-text-primary); font-size: clamp(2.35rem, 5.4vw, 4.2rem); letter-spacing: -.065em; line-height: .99; margin: 0; }
 h1 span { color: var(--color-accent); }
-.intro-copy { color: var(--color-text-secondary); font-size: 1.05rem; line-height: 1.7; margin: 1.25rem 0 0; max-width: 38rem; }
+.intro-copy { color: var(--color-text-secondary); font-size: 1.05rem; line-height: 1.7; margin: 1rem 0 0; max-width: 38rem; }
 .hero-mark { align-items: center; border: 1px solid rgba(233,154,107,.28); border-radius: 50%; color: rgba(233,154,107,.24); display: flex; flex: 0 0 12rem; font-size: 3rem; font-weight: 900; height: 12rem; justify-content: center; letter-spacing: -.1em; margin-right: 2rem; position: relative; transform: rotate(-12deg); }
 .hero-mark::before, .hero-mark::after { border: 1px solid rgba(233,154,107,.18); border-radius: 50%; content: ""; inset: 1rem; position: absolute; }
 .hero-mark::after { inset: 2rem; }
