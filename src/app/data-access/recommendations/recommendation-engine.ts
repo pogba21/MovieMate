@@ -66,7 +66,7 @@ function scoreMovie(movie: MovieDetails, profile: PreferenceProfile, weights: Re
     dimensionBreakdown('directors', movie.director ? [movie.director] : [], profile.directors, weights.directors),
     dimensionBreakdown('actors', movie.cast.map((actor) => actor.name), profile.actors, weights.actors),
     dimensionBreakdown('releasePeriods', movie.releaseYear === null ? [] : [`${Math.floor(movie.releaseYear / 10) * 10}s`], profile.releasePeriods, weights.releasePeriods),
-  ].filter((factor) => factor.positiveMatches.length || factor.negativeMatches.length || hasMetadataForFactor(factor.factor, movie));
+  ].filter((factor) => hasPreferenceForFactor(factor.factor, profile));
 
   const quality = qualityBreakdown(movie, weights.quality);
   if (quality) factors.push(quality);
@@ -172,12 +172,13 @@ function explain(breakdown: readonly RecommendationBreakdown[]): string {
   return reasons.length ? reasons.join(' ') : 'Matches the available preference profile signals.';
 }
 
-function hasMetadataForFactor(factor: keyof RecommendationWeights, movie: MovieDetails): boolean {
-  if (factor === 'genres') return movie.genres.length > 0;
-  if (factor === 'keywords') return movie.keywords.length > 0;
-  if (factor === 'directors') return movie.director !== null;
-  if (factor === 'actors') return movie.cast.length > 0;
-  return movie.releaseYear !== null;
+function hasPreferenceForFactor(factor: keyof RecommendationWeights, profile: PreferenceProfile): boolean {
+  if (factor === 'genres') return profile.genres.positive.length > 0 || profile.genres.negative.length > 0;
+  if (factor === 'keywords') return profile.keywords.positive.length > 0 || profile.keywords.negative.length > 0;
+  if (factor === 'directors') return profile.directors.positive.length > 0 || profile.directors.negative.length > 0;
+  if (factor === 'actors') return profile.actors.positive.length > 0 || profile.actors.negative.length > 0;
+  if (factor === 'releasePeriods') return profile.releasePeriods.positive.length > 0 || profile.releasePeriods.negative.length > 0;
+  return false;
 }
 
 function uniqueById(candidates: readonly MovieDetails[]): MovieDetails[] {
