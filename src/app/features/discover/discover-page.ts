@@ -2,80 +2,93 @@ import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { debounceTime, distinctUntilChanged, startWith, switchMap, tap } from 'rxjs';
-import { MovieCardComponent } from '../../shared/components/movie-card/movie-card';
-import { TmdbService, TmdbServiceError } from '../../data-access/tmdb/tmdb.service';
+import { MovieCategory, TmdbService, TmdbServiceError } from '../../data-access/tmdb/tmdb.service';
 import { Movie } from '../../data-access/tmdb/tmdb.models';
+import { MovieCardComponent } from '../../shared/components/movie-card/movie-card';
+
+const CATEGORIES: readonly { id: MovieCategory; label: string }[] = [
+  { id: 'popular', label: 'Popular' }, { id: 'top_rated', label: 'Top Rated' },
+  { id: 'now_playing', label: 'Now Playing' }, { id: 'upcoming', label: 'Upcoming' },
+];
+const GENRES = [
+  { id: 28, name: 'Action' }, { id: 12, name: 'Adventure' }, { id: 16, name: 'Animation' },
+  { id: 35, name: 'Comedy' }, { id: 80, name: 'Crime' }, { id: 18, name: 'Drama' },
+  { id: 14, name: 'Fantasy' }, { id: 27, name: 'Horror' }, { id: 9648, name: 'Mystery' },
+  { id: 10749, name: 'Romance' }, { id: 878, name: 'Science Fiction' }, { id: 53, name: 'Thriller' },
+];
 
 @Component({
   imports: [MovieCardComponent, ReactiveFormsModule],
   selector: 'app-discover-page',
   styleUrl: './discover-page.scss',
-  template: `
+  template: \`
     <section class="discover-page" aria-labelledby="discover-title">
-      <div class="discover-intro">
-        <p class="eyebrow">Movie discovery</p>
-        <h1 id="discover-title">Find your next favourite film.</h1>
-        <p class="intro-copy">Explore what is popular now, or search the catalogue for something specific.</p>
-      </div>
-
+      <header class="discover-hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Your next movie night starts here</p>
+          <h1 id="discover-title">Discover something<br /><span>worth watching.</span></h1>
+          <p class="intro-copy">Fresh picks, audience favourites and hidden gems — all in one place.</p>
+        </div>
+        <div class="hero-mark" aria-hidden="true"><span>MM</span><i>✦</i></div>
+      </header>
       <form class="search-form" role="search" (submit)="$event.preventDefault()">
-        <label for="movie-search">Search movies</label>
+        <label for="movie-search">Find a movie</label>
         <div class="search-control">
-          <input id="movie-search" type="search" [formControl]="searchControl" placeholder="Search by title" autocomplete="off" />
-          @if (searchControl.value) {
-            <button type="button" class="clear-search" (click)="clearSearch()" aria-label="Clear movie search">×</button>
-          }
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input id="movie-search" type="search" [formControl]="searchControl" placeholder="Search titles, films and favourites…" autocomplete="off" />
+          @if (searchControl.value) { <button type="button" class="clear-search" (click)="clearSearch()" aria-label="Clear movie search">×</button> }
         </div>
       </form>
-
+      @if (!searchControl.value.trim()) {
+        <nav class="category-tabs" aria-label="Movie categories">
+          @for (category of categories; track category.id) {
+            <button type="button" class="category-tab" [class.active]="activeCategory() === category.id && !activeGenre()" [attr.aria-pressed]="activeCategory() === category.id && !activeGenre()" (click)="selectCategory(category.id)">{{ category.label }}</button>
+          }
+        </nav>
+        <div class="genre-row" aria-label="Filter by genre">
+          <span class="genre-label">Explore by genre</span>
+          <div class="genre-chips">
+            @for (genre of genres; track genre.id) {
+              <button type="button" class="genre-chip" [class.selected]="activeGenre() === genre.id" [attr.aria-pressed]="activeGenre() === genre.id" (click)="selectGenre(genre.id)">{{ genre.name }}</button>
+            }
+            @if (activeGenre()) { <button type="button" class="clear-genre" (click)="selectGenre(null)">Clear</button> }
+          </div>
+        </div>
+      }
       @if (missingConfiguration()) {
-        <div class="message-panel" role="status">
-          <h2>TMDB setup required</h2>
-          <p>{{ errorMessage() }}</p>
-        </div>
+        <div class="message-panel" role="status"><h2>TMDB setup required</h2><p>{{ errorMessage() }}</p></div>
       } @else if (errorMessage()) {
-        <div class="message-panel message-panel-error" role="alert">
-          <h2>We could not load movies</h2>
-          <p>{{ errorMessage() }}</p>
-          <button type="button" class="retry-button" (click)="retry()">Try again</button>
-        </div>
+        <div class="message-panel message-panel-error" role="alert"><h2>We could not load movies</h2><p>{{ errorMessage() }}</p><button type="button" class="retry-button" (click)="retry()">Try again</button></div>
       } @else if (loading()) {
-        <div class="message-panel" role="status" aria-live="polite"><p>Loading movies…</p></div>
+        <div class="message-panel loading-panel" role="status" aria-live="polite"><span class="loader"></span><p>Finding great movies…</p></div>
       } @else if (!movies().length) {
-        <div class="message-panel" role="status"><h2>No movies found</h2><p>Try a different title or search term.</p></div>
+        <div class="message-panel" role="status"><h2>No movies found</h2><p>Try another category, genre or search term.</p></div>
       } @else {
         <div class="results-heading">
-          <h2>{{ searchControl.value ? 'Search results' : 'Popular now' }}</h2>
-          <span>{{ movies().length }} movies</span>
+          <div><p class="section-kicker">{{ searchControl.value ? 'Search' : activeGenreName() || 'Curated for movie lovers' }}</p><h2>{{ searchControl.value ? 'Search results' : activeGenreName() ? activeGenreName() + ' movies' : activeCategoryLabel() }}</h2></div>
+          <span>{{ movies().length }} titles</span>
         </div>
         <div class="movie-grid" aria-live="polite">
-          @for (movie of movies(); track movie.id) {
-            <app-movie-card [movie]="movie" />
-          }
+          @for (movie of movies(); track movie.id) { <app-movie-card [movie]="movie" /> }
         </div>
         @if (!searchControl.value.trim()) {
           <div class="load-more-area">
-            @if (loadMoreError()) {
-              <p class="load-more-error" role="alert">{{ loadMoreError() }}</p>
-            }
-            <button type="button" class="load-more-button" [disabled]="loadingMore()" (click)="loadMore()">
-              {{ loadingMore() ? 'Loading movies…' : 'Load more movies' }}
-            </button>
-            <p class="load-more-hint">Explore more of the TMDB catalogue</p>
+            @if (loadMoreError()) { <p class="load-more-error" role="alert">{{ loadMoreError() }}</p> }
+            <button type="button" class="load-more-button" [disabled]="loadingMore()" (click)="loadMore()">{{ loadingMore() ? 'Loading…' : 'Discover more movies' }}</button>
+            <p class="load-more-hint">There is always another great film to find.</p>
           </div>
         }
       }
-
       <p class="tmdb-attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
     </section>
-  `,
+  \`,
 })
 export class DiscoverPage {
   private readonly tmdb = inject(TmdbService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly searchRequest = signal(0);
-  private currentPopularPage = 1;
-
+  private page = 1;
+  protected readonly categories = CATEGORIES;
+  protected readonly genres = GENRES;
   protected readonly searchControl = new FormControl('', { nonNullable: true });
   protected readonly movies = signal<readonly Movie[]>([]);
   protected readonly loading = signal(true);
@@ -83,71 +96,65 @@ export class DiscoverPage {
   protected readonly missingConfiguration = signal(false);
   protected readonly loadingMore = signal(false);
   protected readonly loadMoreError = signal<string | null>(null);
+  protected readonly activeCategory = signal<MovieCategory>('popular');
+  protected readonly activeGenre = signal<number | null>(null);
 
   constructor() {
-    this.searchControl.valueChanges
-      .pipe(
-        startWith(''),
-        debounceTime(350),
-        distinctUntilChanged(),
-        tap(() => {
-          this.loading.set(true);
-          this.errorMessage.set(null);
-          this.missingConfiguration.set(false);
-        }),
-        tap((query) => {
-          this.currentPopularPage = 1;
-          this.loadMoreError.set(null);
-        }),
-        switchMap((query) => query.trim() ? this.tmdb.searchMovies(query) : this.tmdb.getPopularMoviesPage(1)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: (movies) => {
-          this.movies.set(movies);
-          this.loading.set(false);
-        },
-        error: (error: unknown) => this.handleError(error),
-      });
+    this.searchControl.valueChanges.pipe(
+      startWith(''), debounceTime(300), distinctUntilChanged(),
+      tap(() => { this.loading.set(true); this.errorMessage.set(null); this.missingConfiguration.set(false); this.page = 1; }),
+      switchMap((query) => query.trim() ? this.tmdb.searchMovies(query) : this.tmdb.getCategoryMovies(this.activeCategory(), 1)),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: (movies) => { this.movies.set(movies); this.loading.set(false); },
+      error: (error: unknown) => this.handleError(error),
+    });
   }
+
+  protected activeCategoryLabel(): string {
+    return CATEGORIES.find((category) => category.id === this.activeCategory())?.label ?? 'Popular';
+  }
+  protected activeGenreName(): string | null {
+    return GENRES.find((genre) => genre.id === this.activeGenre())?.name ?? null;
+  }
+  protected selectCategory(category: MovieCategory): void {
+    this.activeCategory.set(category); this.activeGenre.set(null); this.loadFirstPage();
+  }
+  protected selectGenre(genreId: number | null): void {
+    this.activeGenre.set(genreId); this.loadFirstPage();
+  }
+  protected clearSearch(): void { this.searchControl.setValue(''); }
+  protected retry(): void { this.loadFirstPage(); }
 
   protected loadMore(): void {
     if (this.loadingMore() || this.searchControl.value.trim()) return;
-    this.loadingMore.set(true);
-    this.loadMoreError.set(null);
-    const nextPage = this.currentPopularPage + 1;
-    this.tmdb.getPopularMoviesPage(nextPage)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (moreMovies) => {
-          const existingIds = new Set(this.movies().map((movie) => movie.id));
-          this.movies.update((current) => [...current, ...moreMovies.filter((movie) => !existingIds.has(movie.id))]);
-          this.currentPopularPage = nextPage;
-          this.loadingMore.set(false);
-        },
-        error: () => {
-          this.loadingMore.set(false);
-          this.loadMoreError.set('We could not load more movies. Please try again.');
-        },
-      });
+    this.loadingMore.set(true); this.loadMoreError.set(null);
+    const nextPage = this.page + 1;
+    const genre = this.activeGenre();
+    const request$ = genre ? this.tmdb.discoverMovies(nextPage, [genre]) : this.tmdb.getCategoryMovies(this.activeCategory(), nextPage);
+    request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (moreMovies) => {
+        const ids = new Set(this.movies().map((movie) => movie.id));
+        this.movies.update((current) => [...current, ...moreMovies.filter((movie) => !ids.has(movie.id))]);
+        this.page = nextPage; this.loadingMore.set(false);
+      },
+      error: () => { this.loadingMore.set(false); this.loadMoreError.set('Could not load more movies. Please try again.'); },
+    });
   }
 
-  protected clearSearch(): void {
-    this.searchControl.setValue('');
-  }
-
-  protected retry(): void {
-    this.searchRequest.update((value) => value + 1);
-    this.searchControl.updateValueAndValidity({ emitEvent: true });
+  private loadFirstPage(): void {
+    this.page = 1; this.loading.set(true); this.errorMessage.set(null); this.loadMoreError.set(null);
+    const genre = this.activeGenre();
+    const request$ = genre ? this.tmdb.discoverMovies(1, [genre]) : this.tmdb.getCategoryMovies(this.activeCategory(), 1);
+    request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (movies) => { this.movies.set(movies); this.loading.set(false); },
+      error: (error: unknown) => this.handleError(error),
+    });
   }
 
   private handleError(error: unknown): void {
-    const serviceError = error instanceof TmdbServiceError
-      ? error
-      : new TmdbServiceError('api', 'TMDB could not load movies right now. Please try again.');
-
-    this.movies.set([]);
-    this.loading.set(false);
+    const serviceError = error instanceof TmdbServiceError ? error : new TmdbServiceError('api', 'TMDB could not load movies right now. Please try again.');
+    this.movies.set([]); this.loading.set(false);
     this.missingConfiguration.set(serviceError.kind === 'configuration');
     this.errorMessage.set(serviceError.message);
   }
