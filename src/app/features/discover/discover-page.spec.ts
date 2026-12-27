@@ -52,6 +52,30 @@ describe('DiscoverPage', () => {
     expect(fixture.nativeElement.textContent).toContain('2025');
   });
 
+  it('appends the next page and updates the visible result count', async () => {
+    const secondMovie: Movie = { ...movie, id: 102, title: 'Second Film' };
+    const categoryPage = jasmine.createSpy('getCategoryMoviePage').and.callFake((_category: string, requestedPage: number) => of({
+      results: requestedPage === 1 ? [movie] : [secondMovie],
+      page: requestedPage,
+      totalPages: 2,
+      totalResults: 21,
+    }));
+    spyOn(tmdb, 'getCategoryMoviePage').and.callFake(categoryPage);
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Showing 1 of 21 available titles');
+    const loadMore = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find((button) => (button.textContent ?? '').includes('Load 20 more movies')) as HTMLButtonElement;
+    loadMore.click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Second Film');
+    expect(fixture.nativeElement.textContent).toContain('Showing 2 of 21 available titles');
+    expect(categoryPage).toHaveBeenCalledWith('popular', 2);
+  });
+
   it('stops pagination when TMDB reports that the first page is the last page', async () => {
     fixture.detectChanges();
     await new Promise((resolve) => setTimeout(resolve, 350));
