@@ -44,7 +44,7 @@ The sequence is visible in the commits:
 
 I reviewed the repository against the submission requirements and replaced the Angular CLI starter README with documentation describing the actual application, recommendation approach, development setup, deployment configuration and current limitations.
 
-I also implemented a complete, versioned JSON backup for the watchlist, watched history and personal ratings. The import validates all sections before applying changes, merges by movie ID without replacing existing entries, and retains support for older watchlist-only exports. Unit tests were added for full restore, invalid-file rejection, duplicate handling and legacy compatibility.
+I also extended Letterboxd and IMDb CSV import to capture personal ratings when the source export includes them. IMDb scores remain on the 1–10 scale; Letterboxd half-star scores are converted to 1–10 after the user confirms the movie match. I implemented a complete, versioned JSON backup for the watchlist, watched history and personal ratings. The import validates all sections before applying changes, merges by movie ID without replacing existing entries, and retains support for older watchlist-only exports. Unit tests were added for full restore, invalid-file rejection, duplicate handling and legacy compatibility.
 
 ## Current technical decisions and limitations
 
