@@ -44,7 +44,7 @@ The sequence is visible in the commits:
 
 I reviewed the repository against the submission requirements and replaced the Angular CLI starter README with documentation describing the actual application, recommendation approach, development setup, deployment configuration and current limitations.
 
-The review also made one limitation explicit: JSON export/import currently applies to the watchlist. Watched-history CSV import is a separate feature, and it does not provide a full backup/restore of personal ratings and all user data.
+I also implemented a complete, versioned JSON backup for the watchlist, watched history and personal ratings. The import validates all sections before applying changes, merges by movie ID without replacing existing entries, and retains support for older watchlist-only exports. Unit tests were added for full restore, invalid-file rejection, duplicate handling and legacy compatibility.
 
 ## Current technical decisions and limitations
 
