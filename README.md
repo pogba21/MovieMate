@@ -1,74 +1,116 @@
-# Moviemate
+# MovieMate
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.1.
+MovieMate is a movie discovery and recommendation web application. It lets users explore and search movies, view detailed movie information, maintain a personal watchlist, import watched films, rate movies, and receive recommendations based on their own ratings.
 
-## Development server
+**Live application:** https://movie-mate-nine.vercel.app/  
+**Source code:** https://github.com/pogba21/MovieMate
 
-MovieMate calls TMDB through the same-origin `/api/tmdb` path. Production uses the Vercel function in [api/tmdb/[...path].ts](./api/tmdb/[...path].ts). Angular development proxies that path to a small local Node server, so the browser never receives the TMDB token.
+## Features
 
-In PowerShell, set the token only in the current shell and start the local API proxy:
+- **Discover movies:** browse popular titles and search the TMDB catalogue.
+- **Movie details:** view synopsis, release information, runtime, genres, director, cast, production companies and TMDB community rating.
+- **Personal watchlist:** add and remove titles, with JSON export and import for the watchlist.
+- **Watched-history import:** upload a Letterboxd diary/watched CSV or IMDb ratings/watchlist CSV. MovieMate parses the file, searches for possible TMDB matches, lets the user review and confirm each match, and then saves confirmed movies to watched history.
+- **Personal ratings:** rate a movie from 1 to 10. Your rating is stored separately from the TMDB community rating.
+- **Taste profile and recommendations:** ratings are used to identify positive and negative preference signals across genres, keywords, directors, actors and release decades. The recommendation engine scores candidate movies, provides explanations, excludes movies already rated, watched or saved, and applies a diversity adjustment.
+- **Cold-start recommendations:** before a reliable profile exists, the application displays popular fallback suggestions. The current implementation considers a profile reliable after at least three rated movies.
 
-```powershell
-$env:TMDB_READ_ACCESS_TOKEN = "your TMDB Read Access Token"
-npm run api:dev
-```
+## How recommendations work
 
-In a second terminal, from the project directory, start Angular:
+MovieMate uses a content-based recommendation approach.
+
+1. A preference profile is built from the user's movie ratings. The influence of each rating is calculated relative to the neutral midpoint of 5/10.
+2. Movie metadata from TMDB is compared with the positive and negative profile signals. The current scoring weights are: genres 28%, keywords 22%, directors 18%, actors 18%, release periods 8%, and TMDB quality 6%.
+3. The service gathers a bounded candidate set from TMDB discovery/popular results and loads detailed metadata for candidates.
+4. Movies already present in the watched history, ratings or watchlist are excluded.
+5. The highest-scoring results are selected with a diversity adjustment that discourages an overly repetitive list (for example, the same director, overlapping genres or the same franchise).
+6. Each personalized recommendation includes an explanation based on the strongest matching or negative signals. When there are too few ratings for a reliable profile, popular fallback suggestions are shown instead.
+
+The weights and threshold are implementation choices in the source code and can be reviewed in `src/app/data-access/recommendations/recommendation-engine.ts` and `src/app/data-access/preferences/preference-profile.ts`.
+
+## Technology
+
+- Angular and TypeScript
+- SCSS
+- TMDB API for movie catalogue data and metadata
+- RxJS for asynchronous data flows
+- Vitest through the Angular unit-test builder
+- Vercel for deployment and the server-side TMDB proxy
+
+## Local development
+
+### Requirements
+
+- Node.js compatible with the project toolchain
+- npm
+- A TMDB Read Access Token
+
+### Setup
+
+1. Clone the repository and install dependencies:
+
+   ```bash
+   git clone https://github.com/pogba21/MovieMate.git
+   cd MovieMate
+   npm install
+   ```
+
+2. In PowerShell, set the TMDB token for the current terminal session and start the local API proxy:
+
+   ```powershell
+   $env:TMDB_READ_ACCESS_TOKEN = "your TMDB Read Access Token"
+   npm run api:dev
+   ```
+
+3. In a second terminal, start Angular:
+
+   ```bash
+   npm start
+   ```
+
+4. Open http://localhost:4200/.
+
+The Angular development server forwards `/api/tmdb` requests to the local proxy on port 8787. The browser does not receive the TMDB token.
+
+### Useful commands
+
+| Command | Purpose |
+| --- | --- |
+| `npm start` | Start the Angular development server |
+| `npm run api:dev` | Start the local TMDB API proxy |
+| `npm run build` | Create a production build |
+| `npm test` | Run the unit tests |
+
+## Deployment
+
+The application is configured for Vercel. Set a project environment variable named `TMDB_READ_ACCESS_TOKEN` in the Vercel project settings, for the deployment environments that need it, and redeploy.
+
+The Vercel function in `api/tmdb/[...path].ts` handles TMDB requests server-side. Do not place the token in Angular source files, public assets, environment files committed to the repository, or client-side configuration.
+
+## Data storage and current limitations
+
+The current application stores watchlist items, personal ratings and watched history in browser local storage. These records are local to the browser/device and are not currently synchronized through a user account or remote database.
+
+The JSON export/import currently available in the Watchlist page covers the watchlist only. It does **not** export or restore personal ratings and watched history. CSV import is a separate flow for adding watched movies from Letterboxd or IMDb exports; it is not a complete backup/restore feature for all MovieMate data.
+
+Supabase authentication/database synchronization and complete backup/restore of watchlist, ratings and watched history are not described as implemented in this version.
+
+## Testing
+
+Unit tests are located alongside the application features and data-access services. Run them with:
 
 ```bash
-npm start
+npm test
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-The local proxy listens on `http://localhost:8787`; [proxy.conf.json](./proxy.conf.json) forwards only development requests from Angular to it. Do not put the token in `src/`, `public/`, Angular environment files, or committed shell scripts.
-
-## Vercel deployment
-
-Create a Vercel Project Environment Variable named `TMDB_READ_ACCESS_TOKEN` for the environments where MovieMate runs, then redeploy. The value is read only by the serverless function and is never returned to the Angular application. No Vercel settings are changed automatically by this repository.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+Create a production build with:
 
 ```bash
-ng generate component component-name
+npm run build
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+## Third-party data and attribution
 
-```bash
-ng generate --help
-```
+MovieMate uses the TMDB API for movie information and imagery. This product uses the TMDB API but is not endorsed or certified by TMDB.
 
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+MovieMate is an academic project. Movie metadata and community ratings are provided by TMDB; personal ratings are entered by the user.
