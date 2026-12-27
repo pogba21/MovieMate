@@ -86,7 +86,8 @@ export class DiscoverPage {
   private readonly tmdb = inject(TmdbService);
   private readonly destroyRef = inject(DestroyRef);
   private page = 1;
-  protected readonly totalPages = signal(1);\n  protected readonly availableResults = signal(0);
+  protected readonly totalPages = signal(1);
+  protected readonly availableResults = signal(0);
   private requestVersion = 0;
   protected readonly categories = CATEGORIES;
   protected readonly genres = GENRES;
@@ -138,7 +139,7 @@ export class DiscoverPage {
       this.errorMessage.set(null);
       this.missingConfiguration.set(false);
       this.tmdb.searchMoviePage(query, 1).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: (response) => { if (version !== this.requestVersion) return; this.movies.set(response.results); this.page = response.page; this.totalPages.set(Math.min(response.totalPages, MAX_TMDB_PAGES)); this.loading.set(false); },
+        next: (response) => { if (version !== this.requestVersion) return; this.movies.set(response.results); this.page = response.page; this.totalPages.set(Math.min(response.totalPages, MAX_TMDB_PAGES)); this.availableResults.set(Math.min(response.totalResults, MAX_TMDB_PAGES * 20)); this.loading.set(false); },
         error: (error: unknown) => { if (version === this.requestVersion) this.handleError(error); },
       });
       return;
