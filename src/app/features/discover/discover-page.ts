@@ -74,7 +74,7 @@ const GENRES = [
         </div>
         <div class="load-more-area">
             @if (loadMoreError()) { <p class="load-more-error" role="alert">{{ loadMoreError() }}</p> }
-            <button type="button" class="load-more-button" [disabled]="loadingMore()" (click)="loadMore()">{{ loadingMore() ? 'Loading…' : searchControl.value.trim() ? 'Load more search results' : 'Discover more movies' }}</button>
+            <button type="button" class="load-more-button" [disabled]="loadingMore() || page >= maxPages" (click)="loadMore()">{{ loadingMore() ? 'Loading…' : page >= maxPages ? 'End of results' : searchControl.value.trim() ? 'Load more search results' : 'Discover more movies' }}</button>
             <p class="load-more-hint">Browse up to 10,000 results in each TMDB category, genre or search.</p>
           </div>
       }
@@ -86,6 +86,7 @@ export class DiscoverPage {
   private readonly tmdb = inject(TmdbService);
   private readonly destroyRef = inject(DestroyRef);
   private page = 1;
+  protected readonly maxPages = MAX_TMDB_PAGES;
   private requestVersion = 0;
   protected readonly categories = CATEGORIES;
   protected readonly genres = GENRES;
@@ -102,7 +103,7 @@ export class DiscoverPage {
   constructor() {
     this.searchControl.valueChanges.pipe(
       startWith(''), debounceTime(300), distinctUntilChanged(),
-      tap(() => { this.requestVersion++; this.loading.set(true); this.errorMessage.set(null); this.missingConfiguration.set(false); this.page = 1; }),
+      tap(() => { this.requestVersion++; this.loading.set(true); this.loadingMore.set(false); this.loadMoreError.set(null); this.errorMessage.set(null); this.missingConfiguration.set(false); this.page = 1; }),
       switchMap((query) => {
         const version = this.requestVersion;
         const request$ = query.trim() ? this.tmdb.searchMovies(query) : this.activeGenre()
