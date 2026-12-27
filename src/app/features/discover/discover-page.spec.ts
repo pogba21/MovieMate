@@ -17,6 +17,7 @@ describe('DiscoverPage', () => {
   };
   const tmdb = {
     getPopularMovies: () => of([movie]),
+    getPopularMoviesPage: () => of([movie]),
     searchMovies: () => of([movie]),
   };
 
