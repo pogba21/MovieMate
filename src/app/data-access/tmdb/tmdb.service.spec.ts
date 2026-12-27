@@ -54,7 +54,7 @@ describe('TmdbService', () => {
 
   it('preserves search query parameters through the same-origin proxy', () => {
     service.searchMovies('space opera').subscribe();
-    const request = http.expectOne('/api/tmdb/search/movie?query=space%20opera');
+    const request = http.expectOne('/api/tmdb/search/movie?query=space%20opera&page=1');
 
     expect(request.request.headers.has('Authorization')).toBe(false);
     request.flush({ page: 1, total_pages: 1, total_results: 0, results: [] });
