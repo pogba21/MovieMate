@@ -19,7 +19,7 @@ describe('CsvParserService', () => {
     const result = parser.parse('Name,Year,Letterboxd URI\r\nArrival,2016,https://letterboxd.com/film/arrival/\r\n,2020,');
 
     expect(result.format).toBe('letterboxd');
-    expect(result.records[0]).toEqual({ rowNumber: 2, title: 'Arrival', releaseYear: 2016, source: 'letterboxd' });
+    expect(result.records[0]).toEqual({ rowNumber: 2, title: 'Arrival', releaseYear: 2016, rating: null, source: 'letterboxd' });
     expect(result.invalidRows[0].message).toContain('title');
   });
 
@@ -30,4 +30,14 @@ describe('CsvParserService', () => {
     expect(result.records[0].releaseYear).toBeNull();
     expect(result.invalidRows[0].message).toContain('year');
   });
+  it('converts Letterboxd half-star ratings and reads IMDb ratings on a ten-point scale', () => {
+    const letterboxd = parser.parse('Name,Year,Letterboxd URI,Rating\nArrival,2016,https://letterboxd.com/film/arrival/,4.5');
+    const imdb = parser.parse('Const,Your Rating,Title,Year\ntt123,8,Example,2021');
+
+    expect(letterboxd.records[0].rating).toBe(9);
+    expect(imdb.records[0].rating).toBe(8);
+    expect(letterboxd.invalidRows).toEqual([]);
+    expect(imdb.invalidRows).toEqual([]);
+  });
+
 });
