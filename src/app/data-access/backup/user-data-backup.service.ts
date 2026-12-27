@@ -52,6 +52,18 @@ export class UserDataBackupService {
       return { success: false, message: 'The selected file is not valid JSON.' };
     }
 
+    // Keep compatibility with older watchlist-only JSON exports.
+    if (Array.isArray(parsed) && this.watchlist.isValidImportMovies(parsed)) {
+      return {
+        success: true,
+        imported: {
+          watchlist: this.watchlist.importMovies(parsed),
+          watchedHistory: 0,
+          ratings: 0,
+        },
+      };
+    }
+
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return { success: false, message: 'This is not a valid MovieMate backup file.' };
     }
