@@ -52,6 +52,17 @@ describe('TmdbService', () => {
     ]);
   });
 
+  it('requests every Discover category through its supported TMDB endpoint', () => {
+    const categories = ['popular', 'top_rated', 'now_playing', 'upcoming'] as const;
+
+    for (const category of categories) {
+      service.getCategoryMoviePage(category, 2).subscribe();
+      const request = http.expectOne(`/api/tmdb/movie/${category}?page=2`);
+      expect(request.request.headers.has('Authorization')).toBe(false);
+      request.flush({ page: 2, total_pages: 4, total_results: 80, results: [] });
+    }
+  });
+
   it('preserves search query parameters through the same-origin proxy', () => {
     service.searchMovies('space opera').subscribe();
     const request = http.expectOne('/api/tmdb/search/movie?query=space%20opera&page=1');
