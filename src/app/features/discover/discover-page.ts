@@ -53,6 +53,17 @@ import { Movie } from '../../data-access/tmdb/tmdb.models';
             <app-movie-card [movie]="movie" />
           }
         </div>
+        @if (!searchControl.value.trim()) {
+          <div class="load-more-area">
+            @if (loadMoreError()) {
+              <p class="load-more-error" role="alert">{{ loadMoreError() }}</p>
+            }
+            <button type="button" class="load-more-button" [disabled]="loadingMore()" (click)="loadMore()">
+              {{ loadingMore() ? 'Loading movies…' : 'Load more movies' }}
+            </button>
+            <p class="load-more-hint">Explore more of the TMDB catalogue</p>
+          </div>
+        }
       }
 
       <p class="tmdb-attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
@@ -63,12 +74,15 @@ export class DiscoverPage {
   private readonly tmdb = inject(TmdbService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly searchRequest = signal(0);
+  private currentPopularPage = 1;
 
   protected readonly searchControl = new FormControl('', { nonNullable: true });
   protected readonly movies = signal<readonly Movie[]>([]);
   protected readonly loading = signal(true);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly missingConfiguration = signal(false);
+  protected readonly loadingMore = signal(false);
+  protected readonly loadMoreError = signal<string | null>(null);
 
   constructor() {
     this.searchControl.valueChanges
@@ -81,7 +95,11 @@ export class DiscoverPage {
           this.errorMessage.set(null);
           this.missingConfiguration.set(false);
         }),
-        switchMap((query) => query.trim() ? this.tmdb.searchMovies(query) : this.tmdb.getPopularMovies()),
+        tap((query) => {
+          this.currentPopularPage = 1;
+          this.loadMoreError.set(null);
+        }),
+        switchMap((query) => query.trim() ? this.tmdb.searchMovies(query) : this.tmdb.getPopularMoviesPage(1)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
@@ -90,6 +108,27 @@ export class DiscoverPage {
           this.loading.set(false);
         },
         error: (error: unknown) => this.handleError(error),
+      });
+  }
+
+  protected loadMore(): void {
+    if (this.loadingMore() || this.searchControl.value.trim()) return;
+    this.loadingMore.set(true);
+    this.loadMoreError.set(null);
+    const nextPage = this.currentPopularPage + 1;
+    this.tmdb.getPopularMoviesPage(nextPage)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (moreMovies) => {
+          const existingIds = new Set(this.movies().map((movie) => movie.id));
+          this.movies.update((current) => [...current, ...moreMovies.filter((movie) => !existingIds.has(movie.id))]);
+          this.currentPopularPage = nextPage;
+          this.loadingMore.set(false);
+        },
+        error: () => {
+          this.loadingMore.set(false);
+          this.loadMoreError.set('We could not load more movies. Please try again.');
+        },
       });
   }
 
