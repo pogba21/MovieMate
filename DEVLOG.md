@@ -40,6 +40,14 @@ The sequence is visible in the commits:
 - `Fix Vercel TMDB catch-all routing`
 - `Use Vercel Web Handler for TMDB proxy`
 
+## Design choices, alternatives and corrections
+
+- **Movie matching:** I did not automatically save the first TMDB search result. The importer presents candidate matches and requires confirmation. When the top results are close in score, the match starts as ambiguous and the user must choose. This reduces the risk of adding a different film with a similar title.
+- **Recommendation request size:** I did not retrieve detailed metadata for an unlimited number of results. The service builds a bounded candidate set and enriches up to 18 candidates with detailed TMDB data before ranking them. This keeps requests limited while still comparing more than the final eight recommendations.
+- **Recommendation variety:** pure score order could produce a repetitive list, so the selection step applies a diversity penalty for repeated directors, overlapping genres and related franchise titles.
+- **Backup restore:** import merges by movie ID instead of replacing the current local data. This avoids deleting existing movies when restoring a backup from another browser or an older point in time.
+- **Deployment correction:** the TMDB proxy initially needed additional Vercel routing work after the server-side proxy was introduced. The subsequent routing and Web Handler commits record that correction; local proxy success alone was not treated as proof that production routing was correct.
+
 ## 27 December 2026 — Submission documentation
 
 I reviewed the repository against the submission requirements and replaced the Angular CLI starter README with documentation describing the actual application, recommendation approach, development setup, deployment configuration and current limitations.
