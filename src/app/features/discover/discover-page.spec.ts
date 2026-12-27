@@ -13,7 +13,7 @@ describe('DiscoverPage', () => {
     releaseYear: 2025, voteAverage: 8.4,
   };
   const page = { results: [movie], page: 1, totalPages: 1, totalResults: 1 };
-  const tmdb = {
+  const tmdb: any = {
     getPopularMovies: () => of([movie]),
     getPopularMoviesPage: () => of([movie]),
     getCategoryMovies: () => of([movie]),
@@ -54,13 +54,16 @@ describe('DiscoverPage', () => {
 
   it('appends the next page and updates the visible result count', async () => {
     const secondMovie: Movie = { ...movie, id: 102, title: 'Second Film' };
-    const categoryPage = jasmine.createSpy('getCategoryMoviePage').and.callFake((_category: string, requestedPage: number) => of({
+    const requestedPages: number[] = [];
+    tmdb.getCategoryMoviePage = (_category: string, requestedPage: number) => {
+      requestedPages.push(requestedPage);
+      return of({
       results: requestedPage === 1 ? [movie] : [secondMovie],
       page: requestedPage,
       totalPages: 2,
       totalResults: 21,
-    }));
-    spyOn(tmdb, 'getCategoryMoviePage').and.callFake(categoryPage);
+      });
+    };
     fixture.detectChanges();
     await new Promise((resolve) => setTimeout(resolve, 350));
     fixture.detectChanges();
@@ -73,7 +76,7 @@ describe('DiscoverPage', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Second Film');
     expect(fixture.nativeElement.textContent).toContain('Showing 2 of 21 available titles');
-    expect(categoryPage).toHaveBeenCalledWith('popular', 2);
+    expect(requestedPages).toEqual([1, 2]);
   });
 
   it('stops pagination when TMDB reports that the first page is the last page', async () => {
