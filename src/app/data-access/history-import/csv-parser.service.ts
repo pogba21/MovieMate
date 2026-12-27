@@ -18,6 +18,7 @@ export class CsvParserService {
     const headers = rows[0].values.map((header) => this.normalizeHeader(header));
     const titleIndex = this.findTitleIndex(headers);
     const yearIndex = headers.indexOf('year');
+    const ratingIndex = headers.findIndex((header) => header === 'yourrating' || header === 'rating');
     const format = this.detectFormat(headers);
     const invalidRows: InvalidCsvRow[] = [];
     const records: ImportedMovieRecord[] = [];
@@ -44,10 +45,25 @@ export class CsvParserService {
         invalidRows.push({ rowNumber: row.rowNumber, message: 'Release year is malformed; it was ignored.', raw: row.raw });
       }
 
+      const rawRating = ratingIndex === -1 ? '' : row.values[ratingIndex]?.trim() ?? '';
+      const parsedRating = rawRating ? Number(rawRating) : NaN;
+      let rating: number | null = null;
+      if (rawRating) {
+        if (format === 'imdb' && Number.isInteger(parsedRating) && parsedRating >= 1 && parsedRating <= 10) {
+          rating = parsedRating;
+        } else if (format === 'letterboxd' && Number.isFinite(parsedRating)
+          && parsedRating >= 0.5 && parsedRating <= 5 && Number.isInteger(parsedRating * 2)) {
+          rating = parsedRating * 2;
+        } else {
+          invalidRows.push({ rowNumber: row.rowNumber, message: 'Rating is malformed or unsupported; it was ignored.', raw: row.raw });
+        }
+      }
+
       records.push({
         rowNumber: row.rowNumber,
         title,
         releaseYear: validYear ? parsedYear : null,
+        rating,
         source: format,
       });
     }
