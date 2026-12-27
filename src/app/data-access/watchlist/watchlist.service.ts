@@ -42,6 +42,22 @@ export class WatchlistService {
     return JSON.stringify(this.movies(), null, 2);
   }
 
+  isValidImportMovies(value: unknown): value is readonly WatchlistMovie[] {
+    return Array.isArray(value) && value.every((movie) => this.isValidMovie(movie));
+  }
+
+  importMovies(movies: readonly WatchlistMovie[]): number {
+    if (!this.isValidImportMovies(movies)) return -1;
+    const existingIds = new Set(this.movies().map((movie) => movie.id));
+    const additions = this.uniqueMovies(movies.map((movie) => this.normalizeMovie(movie)))
+      .filter((movie) => !existingIds.has(movie.id));
+    if (!additions.length) return 0;
+    const updated = [...this.movies(), ...additions];
+    this.writeStorage(updated);
+    this.movies.set(updated);
+    return additions.length;
+  }
+
   importJson(json: string): WatchlistImportResult {
     let parsed: unknown;
 
