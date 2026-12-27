@@ -4,6 +4,8 @@ import { CsvParserService } from '../../data-access/history-import/csv-parser.se
 import { ImportedMovieRecord, InvalidCsvRow } from '../../data-access/history-import/csv.models';
 import { MovieMatchCandidate, MovieMatchResult, MovieMatchingService } from '../../data-access/history-import/movie-matching.service';
 import { WatchedHistoryService } from '../../data-access/watched-history/watched-history.service';
+import { RatingService } from '../../data-access/ratings/rating.service';
+import { TmdbService } from '../../data-access/tmdb/tmdb.service';
 import { WatchedMovie } from '../../data-access/watched-history/watched-history.models';
 import { Movie } from '../../data-access/tmdb/tmdb.models';
 import { MovieCardComponent } from '../../shared/components/movie-card/movie-card';
@@ -35,6 +37,7 @@ import { MovieCardComponent } from '../../shared/components/movie-card/movie-car
           <div class="progress-track"><div class="progress-value" [style.width.%]="progress()"></div></div>
         </div>
       }
+      @if (saving()) { <p class="feedback" role="status" aria-live="polite">Saving confirmed movies and importing available ratings…</p> }
 
       @if (records().length || invalidRows().length) {
         <section class="import-results" aria-labelledby="preview-title">
@@ -89,7 +92,7 @@ import { MovieCardComponent } from '../../shared/components/movie-card/movie-car
                 </article>
               }
             </div>
-            <button class="primary-button" type="button" (click)="saveConfirmed()" [disabled]="!confirmedCount() || processing()">Save confirmed movies ({{ confirmedCount() }})</button>
+            <button class="primary-button" type="button" (click)="saveConfirmed()" [disabled]="!confirmedCount() || processing() || saving()">Save confirmed movies ({{ confirmedCount() }})' }}</button>
           }
         </section>
       }
@@ -116,6 +119,8 @@ export class ImportHistoryPage {
   private readonly parser = inject(CsvParserService);
   private readonly matcher = inject(MovieMatchingService);
   private readonly history = inject(WatchedHistoryService);
+  private readonly ratings = inject(RatingService);
+  private readonly tmdb = inject(TmdbService);
   private readonly maxFileSize = 5 * 1024 * 1024;
 
   protected readonly records = signal<readonly ImportedMovieRecord[]>([]);
@@ -124,6 +129,7 @@ export class ImportHistoryPage {
   protected readonly watchedMovies = this.history.movies;
   protected readonly watchedCardMovies = computed<readonly Movie[]>(() => this.watchedMovies().map((movie) => this.toCardMovie(movie)));
   protected readonly processing = signal(false);
+  protected readonly saving = signal(false);
   protected readonly progress = signal(0);
   protected readonly fileError = signal<string | null>(null);
   protected readonly feedback = signal<string | null>(null);
@@ -176,18 +182,44 @@ export class ImportHistoryPage {
       : match));
   }
 
-  protected saveConfirmed(): void {
+  protected async saveConfirmed(): Promise<void> {
+    if (this.saving()) return;
+    this.saving.set(true);
     const confirmed = this.matches().filter((match) => match.confirmed && match.selectedMovieId !== null);
     let saved = 0;
     let duplicates = 0;
-    for (const match of confirmed) {
-      const candidate = match.candidates.find((item) => item.movie.id === match.selectedMovieId);
-      if (!candidate) continue;
-      if (this.history.addMovie(WatchedHistoryService.fromMovie(candidate.movie))) saved += 1;
-      else duplicates += 1;
+    let importedRatings = 0;
+    let skippedRatings = 0;
+
+    try {
+      for (const match of confirmed) {
+        const candidate = match.candidates.find((item) => item.movie.id === match.selectedMovieId);
+        if (!candidate) continue;
+        if (this.history.addMovie(WatchedHistoryService.fromMovie(candidate.movie))) saved += 1;
+        else duplicates += 1;
+
+        if (match.record.rating !== null && match.record.rating !== undefined) {
+          try {
+            const details = await firstValueFrom(this.tmdb.getMovieDetails(candidate.movie.id));
+            if (this.ratings.setRating(details, match.record.rating)) importedRatings += 1;
+            else skippedRatings += 1;
+          } catch {
+            skippedRatings += 1;
+          }
+        }
+      }
+
+      const messages = [
+        `${saved} movie${saved === 1 ? '' : 's'} saved to watched history`,
+        `${importedRatings} personal rating${importedRatings === 1 ? '' : 's'} imported`,
+      ];
+      if (skippedRatings) messages.push(`${skippedRatings} rating${skippedRatings === 1 ? '' : 's'} could not be imported`);
+      if (duplicates) messages.push(`${duplicates} duplicate${duplicates === 1 ? '' : 's'} skipped`);
+      this.feedback.set(messages.join(' · ') + '.');
+      this.matches.update((matches) => matches.map((match) => match.confirmed ? { ...match, confirmed: false } : match));
+    } finally {
+      this.saving.set(false);
     }
-    this.feedback.set(`${saved} movie${saved === 1 ? '' : 's'} saved to watched history${duplicates ? ` · ${duplicates} duplicate${duplicates === 1 ? '' : 's'} skipped` : ''}.`);
-    this.matches.update((matches) => matches.map((match) => match.confirmed ? { ...match, confirmed: false } : match));
   }
 
   protected removeWatched(movieId: number): void {
