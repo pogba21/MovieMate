@@ -86,7 +86,6 @@ export class DiscoverPage {
   private readonly tmdb = inject(TmdbService);
   private readonly destroyRef = inject(DestroyRef);
   private page = 1;
-  protected readonly maxPages = MAX_TMDB_PAGES;
   protected readonly totalPages = signal(1);
   private requestVersion = 0;
   protected readonly categories = CATEGORIES;
