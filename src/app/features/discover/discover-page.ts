@@ -74,8 +74,8 @@ const GENRES = [
         </div>
         <div class="load-more-area">
             @if (loadMoreError()) { <p class="load-more-error" role="alert">{{ loadMoreError() }}</p> }
-            <button type="button" class="load-more-button" [disabled]="loadingMore() || page >= maxPages" (click)="loadMore()">{{ loadingMore() ? 'Loading…' : page >= maxPages ? 'End of results' : searchControl.value.trim() ? 'Load more search results' : 'Discover more movies' }}</button>
-            <p class="load-more-hint">Browse up to 10,000 results in each TMDB category, genre or search.</p>
+            <button type="button" class="load-more-button" [disabled]="loadingMore() || page >= totalPages()" (click)="loadMore()">{{ loadingMore() ? 'Loading…' : page >= totalPages() ? 'End of results' : searchControl.value.trim() ? 'Load more search results' : 'Discover more movies' }}</button>
+            <p class="load-more-hint">Browse all available results, up to TMDB’s 10,000-result limit.</p>
           </div>
       }
       <p class="tmdb-attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
@@ -87,6 +87,7 @@ export class DiscoverPage {
   private readonly destroyRef = inject(DestroyRef);
   private page = 1;
   protected readonly maxPages = MAX_TMDB_PAGES;
+  protected readonly totalPages = signal(1);
   private requestVersion = 0;
   protected readonly categories = CATEGORIES;
   protected readonly genres = GENRES;
@@ -103,17 +104,17 @@ export class DiscoverPage {
   constructor() {
     this.searchControl.valueChanges.pipe(
       startWith(''), debounceTime(300), distinctUntilChanged(),
-      tap(() => { this.requestVersion++; this.loading.set(true); this.loadingMore.set(false); this.loadMoreError.set(null); this.errorMessage.set(null); this.missingConfiguration.set(false); this.page = 1; }),
+      tap(() => { this.requestVersion++; this.loading.set(true); this.loadingMore.set(false); this.loadMoreError.set(null); this.errorMessage.set(null); this.missingConfiguration.set(false); this.page = 1; this.totalPages.set(1); }),
       switchMap((query) => {
         const version = this.requestVersion;
-        const request$ = query.trim() ? this.tmdb.searchMovies(query) : this.activeGenre()
-          ? this.tmdb.discoverMovies(1, [this.activeGenre() as number])
-          : this.tmdb.getCategoryMovies(this.activeCategory(), 1);
-        return request$.pipe(map((movies) => ({ version, movies, error: null as unknown })), catchError((error: unknown) => of({ version, movies: [] as readonly Movie[], error })));
+        const request$ = query.trim() ? this.tmdb.searchMoviePage(query) : this.activeGenre()
+          ? this.tmdb.discoverMoviePage(1, [this.activeGenre() as number])
+          : this.tmdb.getCategoryMoviePage(this.activeCategory(), 1);
+        return request$.pipe(map((response) => ({ version, response, error: null as unknown })), catchError((error: unknown) => of({ version, response: null, error })));
       }),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
-      next: ({ version, movies, error }) => { if (version !== this.requestVersion) return; if (error) { this.handleError(error); return; } this.movies.set(movies); this.loading.set(false); },
+      next: ({ version, response, error }) => { if (version !== this.requestVersion) return; if (error || !response) { this.handleError(error); return; } this.movies.set(response.results); this.page = response.page; this.totalPages.set(Math.min(response.totalPages, MAX_TMDB_PAGES)); this.loading.set(false); },
     });
   }
 
@@ -137,8 +138,8 @@ export class DiscoverPage {
       this.loading.set(true);
       this.errorMessage.set(null);
       this.missingConfiguration.set(false);
-      this.tmdb.searchMovies(query, 1).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: (movies) => { if (version !== this.requestVersion) return; this.movies.set(movies); this.loading.set(false); },
+      this.tmdb.searchMoviePage(query, 1).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (response) => { if (version !== this.requestVersion) return; this.movies.set(response.results); this.page = response.page; this.totalPages.set(Math.min(response.totalPages, MAX_TMDB_PAGES)); this.loading.set(false); },
         error: (error: unknown) => { if (version === this.requestVersion) this.handleError(error); },
       });
       return;
@@ -147,19 +148,19 @@ export class DiscoverPage {
   }
 
   protected loadMore(): void {
-    if (this.loadingMore() || this.page >= MAX_TMDB_PAGES) return;
+    if (this.loadingMore() || this.page >= this.totalPages() || this.page >= MAX_TMDB_PAGES) return;
     this.loadingMore.set(true); this.loadMoreError.set(null);
     const version = this.requestVersion;
     const nextPage = this.page + 1;
     const genre = this.activeGenre();
     const query = this.searchControl.value.trim();
-    const request$ = query ? this.tmdb.searchMovies(query, nextPage) : genre ? this.tmdb.discoverMovies(nextPage, [genre]) : this.tmdb.getCategoryMovies(this.activeCategory(), nextPage);
+    const request$ = query ? this.tmdb.searchMoviePage(query, nextPage) : genre ? this.tmdb.discoverMoviePage(nextPage, [genre]) : this.tmdb.getCategoryMoviePage(this.activeCategory(), nextPage);
     request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (moreMovies) => {
+      next: (response) => {
         if (version !== this.requestVersion) return;
         const ids = new Set(this.movies().map((movie) => movie.id));
-        this.movies.update((current) => [...current, ...moreMovies.filter((movie) => !ids.has(movie.id))]);
-        this.page = nextPage; this.loadingMore.set(false);
+        this.movies.update((current) => [...current, ...response.results.filter((movie) => !ids.has(movie.id))]);
+        this.page = response.page; this.totalPages.set(Math.min(response.totalPages, MAX_TMDB_PAGES)); this.loadingMore.set(false);
       },
       error: () => { if (version !== this.requestVersion) return; this.loadingMore.set(false); this.loadMoreError.set('Could not load more movies. Please try again.'); },
     });
@@ -167,11 +168,11 @@ export class DiscoverPage {
 
   private loadFirstPage(): void {
     const version = ++this.requestVersion;
-    this.page = 1; this.loading.set(true); this.loadingMore.set(false); this.errorMessage.set(null); this.loadMoreError.set(null);
+    this.page = 1; this.totalPages.set(1); this.loading.set(true); this.loadingMore.set(false); this.errorMessage.set(null); this.loadMoreError.set(null);
     const genre = this.activeGenre();
-    const request$ = genre ? this.tmdb.discoverMovies(1, [genre]) : this.tmdb.getCategoryMovies(this.activeCategory(), 1);
+    const request$ = genre ? this.tmdb.discoverMoviePage(1, [genre]) : this.tmdb.getCategoryMoviePage(this.activeCategory(), 1);
     request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (movies) => { if (version !== this.requestVersion) return; this.movies.set(movies); this.loading.set(false); },
+      next: (response) => { if (version !== this.requestVersion) return; this.movies.set(response.results); this.page = response.page; this.totalPages.set(Math.min(response.totalPages, MAX_TMDB_PAGES)); this.loading.set(false); },
       error: (error: unknown) => { if (version === this.requestVersion) this.handleError(error); },
     });
   }
