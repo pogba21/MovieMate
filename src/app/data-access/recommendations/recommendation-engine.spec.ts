@@ -54,6 +54,18 @@ describe('recommendation engine', () => {
     expect(results[0].breakdown.some((factor) => factor.positiveMatches.length || factor.negativeMatches.length)).toBe(true);
   });
 
+  it('does not reward candidates for missing preference metadata', () => {
+    const profile = buildPreferenceProfile([
+      rating(1, 9, { genres: ['Drama'] }), rating(2, 8, { genres: ['Drama'] }), rating(3, 7, { genres: ['Drama'] }),
+    ]);
+    const results = buildRecommendations([
+      movie(70, { title: 'Unknown metadata', voteAverage: 8, genres: [] }),
+      movie(71, { title: 'Known mismatch', voteAverage: 8, genres: ['Comedy'] }),
+    ], profile, new Set(), { maxResults: 2 });
+
+    expect(results[0].score).toBe(results[1].score);
+  });
+
   it('uses diversity penalties to reduce repeated directors', () => {
     const profile = buildPreferenceProfile([
       rating(1, 9, { genres: ['Drama'] }), rating(2, 8, { genres: ['Drama'] }), rating(3, 7, { genres: ['Drama'] }),
@@ -65,6 +77,19 @@ describe('recommendation engine', () => {
     ], profile, new Set(), { maxResults: 3 });
 
     expect(new Set(results.map((result) => result.movie.director)).size).toBe(2);
+  });
+
+  it('does not treat unrelated titles with a shared opening as one franchise', () => {
+    const profile = buildPreferenceProfile([
+      rating(1, 9, { keywords: ['cinema'] }), rating(2, 8, { keywords: ['cinema'] }), rating(3, 7, { keywords: ['cinema'] }),
+    ]);
+    const results = buildRecommendations([
+      movie(60, { title: 'The Last Duel', keywords: ['cinema'], voteAverage: 8 }),
+      movie(61, { title: 'The Last Samurai', keywords: ['cinema'], voteAverage: 8 }),
+    ], profile, new Set(), { maxResults: 2 });
+
+    expect(results.map((result) => result.movie.id)).toEqual([60, 61]);
+    expect(results[1].score).toBe(results[0].score);
   });
 
   it('returns deterministic cold-start fallback recommendations', () => {

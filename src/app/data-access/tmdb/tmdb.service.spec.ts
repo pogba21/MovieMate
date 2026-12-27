@@ -54,10 +54,51 @@ describe('TmdbService', () => {
 
   it('preserves search query parameters through the same-origin proxy', () => {
     service.searchMovies('space opera').subscribe();
-    const request = http.expectOne('/api/tmdb/search/movie?query=space%20opera');
+    const request = http.expectOne('/api/tmdb/search/movie?query=space%20opera&page=1');
 
     expect(request.request.headers.has('Authorization')).toBe(false);
     request.flush({ page: 1, total_pages: 1, total_results: 0, results: [] });
+  });
+
+  it('supports paginated movie search requests', () => {
+    service.searchMovies('space opera', 2).subscribe();
+    const request = http.expectOne('/api/tmdb/search/movie?query=space%20opera&page=2');
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    request.flush({ page: 2, total_pages: 500, total_results: 10000, results: [] });
+  });
+
+  it('preserves TMDB pagination metadata for Discover', () => {
+    let result: unknown;
+
+    service.searchMoviePage('space opera', 3).subscribe((page) => (result = page));
+    const request = http.expectOne('/api/tmdb/search/movie?query=space%20opera&page=3');
+    request.flush({
+      page: 3,
+      total_pages: 12,
+      total_results: 231,
+      results: [{
+        id: 101,
+        title: 'Test Film',
+        overview: 'A test overview',
+        poster_path: '/poster.jpg',
+        release_date: '2025-02-03',
+        vote_average: 8.4,
+      }],
+    });
+
+    expect(result).toEqual({
+      page: 3,
+      totalPages: 12,
+      totalResults: 231,
+      results: [{
+        id: 101,
+        title: 'Test Film',
+        overview: 'A test overview',
+        posterUrl: 'https://image.tmdb.org/t/p/w500/poster.jpg',
+        releaseYear: 2025,
+        voteAverage: 8.4,
+      }],
+    });
   });
 
   it('loads movie details with credits and maps director and cast data', () => {
