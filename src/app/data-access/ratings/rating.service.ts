@@ -40,6 +40,21 @@ export class RatingService {
     return this.ratings().find((rating) => rating.movieId === movieId)?.rating ?? null;
   }
 
+  isValidImportRatings(value: unknown): value is readonly MovieRating[] {
+    return Array.isArray(value) && value.every((rating) => this.isValidRatingRecord(rating));
+  }
+
+  importRatings(ratings: readonly MovieRating[]): number {
+    if (!this.isValidImportRatings(ratings)) return -1;
+    const existingIds = new Set(this.ratings().map((rating) => rating.movieId));
+    const additions = this.unique(ratings).filter((rating) => !existingIds.has(rating.movieId));
+    if (!additions.length) return 0;
+    const updated = [...this.ratings(), ...additions];
+    this.writeStorage(updated);
+    this.ratings.set(updated);
+    return additions.length;
+  }
+
   updateMetadata(movieId: number, metadata: RatingMetadata): boolean {
     if (!this.isValidId(movieId) || !this.isValidMetadata(metadata)) {
       return false;
