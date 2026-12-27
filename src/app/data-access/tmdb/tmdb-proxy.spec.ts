@@ -10,7 +10,7 @@ describe('TMDB Vercel proxy', () => {
   });
 
   it('rejects unsupported methods and endpoints', async () => {
-    const methodResponse = await handler.fetch(new Request('https://moviemate.test/api/tmdb/movie/popular', { method: 'POST' }));
+    const methodResponse = await handler(new Request('https://moviemate.test/api/tmdb/movie/popular', { method: 'POST' }));
     expect(methodResponse.status).toBe(405);
 
     const endpointResponse = await handler(new Request('https://moviemate.test/api/tmdb/config'));
