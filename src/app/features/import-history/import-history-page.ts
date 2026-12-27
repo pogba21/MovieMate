@@ -92,7 +92,7 @@ import { MovieCardComponent } from '../../shared/components/movie-card/movie-car
                 </article>
               }
             </div>
-            <button class="primary-button" type="button" (click)="saveConfirmed()" [disabled]="!confirmedCount() || processing() || saving()">Save confirmed movies ({{ confirmedCount() }})' }}</button>
+            <button class="primary-button" type="button" (click)="saveConfirmed()" [disabled]="!confirmedCount() || processing() || saving()">{{ saving() ? 'Saving…' : 'Save confirmed movies (' + confirmedCount() + ')' }}</button>
           }
         </section>
       }
