@@ -21,7 +21,7 @@ const GENRES = [
   imports: [MovieCardComponent, ReactiveFormsModule],
   selector: 'app-discover-page',
   styleUrl: './discover-page.scss',
-  template: \`
+  template: `
     <section class="discover-page" aria-labelledby="discover-title">
       <header class="discover-hero">
         <div class="hero-copy">
@@ -81,7 +81,7 @@ const GENRES = [
       }
       <p class="tmdb-attribution">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
     </section>
-  \`,
+  `,
 })
 export class DiscoverPage {
   private readonly tmdb = inject(TmdbService);
