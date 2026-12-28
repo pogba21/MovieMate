@@ -51,6 +51,11 @@ alter table public.watched_movies enable row level security;
 alter table public.movie_ratings enable row level security;
 
 drop policy if exists "Users can read their own profile" on public.profiles;
+drop policy if exists "Users can update their own profile" on public.profiles;
+drop policy if exists "Users manage their own watchlist" on public.watchlist_movies;
+drop policy if exists "Users manage their own watched history" on public.watched_movies;
+drop policy if exists "Users manage their own ratings" on public.movie_ratings;
+
 create policy "Users can read their own profile" on public.profiles
   for select to authenticated using ((select auth.uid()) = id);
 drop policy if exists "Users can update their own profile" on public.profiles;
@@ -73,3 +78,24 @@ grant select, update on public.profiles to authenticated;
 grant select, insert, update, delete on public.watchlist_movies to authenticated;
 grant select, insert, update, delete on public.watched_movies to authenticated;
 grant select, insert, update, delete on public.movie_ratings to authenticated;
+
+
+-- Create a profile automatically when a new auth user registers.
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.profiles (id, email)
+  values (new.id, new.email)
+  on conflict (id) do update set email = excluded.email;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();
