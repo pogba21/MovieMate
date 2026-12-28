@@ -15,7 +15,14 @@
           {{ item.label }}
         </a>
       }
-      <a routerLink="/auth" routerLinkActive="is-active">Sign in</a>
+      @if (user(); as currentUser) {
+        <a class="account-navigation" routerLink="/auth" routerLinkActive="is-active" aria-label="Your MovieMate account">
+          <span class="account-avatar" aria-hidden="true">{{ (currentUser.email || 'M').slice(0, 1).toUpperCase() }}</span>
+          <span class="account-navigation-label">My account</span>
+        </a>
+      } @else {
+        <a routerLink="/auth" routerLinkActive="is-active">Sign in</a>
+      }
     </nav>
   </header>
   <main class="main-content">
