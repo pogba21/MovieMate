@@ -1,0 +1,67 @@
+<section class="auth-page" aria-labelledby="auth-title">
+  <div class="auth-card" [class.account-card]="user()">
+    @if (user(); as currentUser) {
+      <div class="account-heading">
+        <div class="profile-avatar" aria-hidden="true">{{ (currentUser.email || 'M').slice(0, 1).toUpperCase() }}</div>
+        <p class="eyebrow">YOUR MOVIEMATE ACCOUNT</p>
+        <h1 id="auth-title">Welcome back.</h1>
+        <p class="intro">Your movie world, all in one place.</p>
+      </div>
+
+      <div class="profile-details">
+        <div class="profile-detail">
+          <span class="detail-label">EMAIL ADDRESS</span>
+          <strong>{{ currentUser.email || 'Email not available' }}</strong>
+        </div>
+        <div class="profile-detail">
+          <span class="detail-label">ACCOUNT STATUS</span>
+          <strong class="status-value"><span class="status-dot"></span> Connected</strong>
+        </div>
+      </div>
+
+      @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+      @if (message()) { <p class="notice success" role="status">{{ message() }}</p> }
+
+      <div class="account-actions">
+        <a class="primary-action" routerLink="/watchlist">Open my watchlist</a>
+        <a class="secondary-action" routerLink="/recommendations">My recommendations</a>
+        <button type="button" class="sign-out-button" (click)="signOut()" [disabled]="isSubmitting()">
+          {{ isSubmitting() ? 'Signing out…' : 'Sign out' }}
+        </button>
+      </div>
+    } @else {
+      <p class="eyebrow">YOUR MOVIE WORLD</p>
+      <h1 id="auth-title">{{ isSignUp() ? 'Create your account' : 'Welcome back' }}</h1>
+      <p class="intro">Sign in to keep your watchlist, ratings and movie history connected across devices.</p>
+
+      <form [formGroup]="form" (ngSubmit)="submit()">
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="email" formControlName="email" placeholder="you@example.com" />
+        @if (form.controls.email.touched && form.controls.email.invalid) {
+          <p class="field-error">Enter a valid email address.</p>
+        }
+
+        <label for="password">Password</label>
+        <input id="password" type="password" [autocomplete]="isSignUp() ? 'new-password' : 'current-password'" formControlName="password" placeholder="At least 8 characters" />
+        @if (form.controls.password.touched && form.controls.password.invalid) {
+          <p class="field-error">Password must contain at least 8 characters.</p>
+        }
+
+        @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+        @if (message()) { <p class="notice success" role="status">{{ message() }}</p> }
+
+        <button type="submit" [disabled]="form.invalid || isSubmitting()">
+          {{ isSubmitting() ? 'Please wait…' : isSignUp() ? 'Create account' : 'Sign in' }}
+        </button>
+      </form>
+
+      <p class="switch-mode">
+        {{ isSignUp() ? 'Already have an account?' : 'New to MovieMate?' }}
+        <button type="button" class="text-button" (click)="toggleMode()">
+          {{ isSignUp() ? 'Sign in' : 'Create an account' }}
+        </button>
+      </p>
+    }
+    <a class="back-link" routerLink="/discover">Back to discovering movies</a>
+  </div>
+</section>
