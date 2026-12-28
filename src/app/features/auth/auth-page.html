@@ -1,15 +1,36 @@
 <section class="auth-page" aria-labelledby="auth-title">
-  <div class="auth-card">
-    <p class="eyebrow">YOUR MOVIE WORLD</p>
+  <div class="auth-card" [class.account-card]="user()">
     @if (user(); as currentUser) {
-      <h1 id="auth-title">You're signed in</h1>
-      <p class="intro">Your MovieMate account is connected as {{ currentUser.email || currentUser.id }}.</p>
+      <div class="account-heading">
+        <div class="profile-avatar" aria-hidden="true">{{ (currentUser.email || 'M').slice(0, 1).toUpperCase() }}</div>
+        <p class="eyebrow">YOUR MOVIEMATE ACCOUNT</p>
+        <h1 id="auth-title">Welcome back.</h1>
+        <p class="intro">Your movie world, all in one place.</p>
+      </div>
+
+      <div class="profile-details">
+        <div class="profile-detail">
+          <span class="detail-label">EMAIL ADDRESS</span>
+          <strong>{{ currentUser.email || 'Email not available' }}</strong>
+        </div>
+        <div class="profile-detail">
+          <span class="detail-label">ACCOUNT STATUS</span>
+          <strong class="status-value"><span class="status-dot"></span> Connected</strong>
+        </div>
+      </div>
+
       @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
       @if (message()) { <p class="notice success" role="status">{{ message() }}</p> }
-      <button type="button" (click)="signOut()" [disabled]="isSubmitting()">
-        {{ isSubmitting() ? 'Please wait…' : 'Sign out' }}
-      </button>
+
+      <div class="account-actions">
+        <a class="primary-action" routerLink="/watchlist">Open my watchlist</a>
+        <a class="secondary-action" routerLink="/recommendations">My recommendations</a>
+        <button type="button" class="sign-out-button" (click)="signOut()" [disabled]="isSubmitting()">
+          {{ isSubmitting() ? 'Signing out…' : 'Sign out' }}
+        </button>
+      </div>
     } @else {
+      <p class="eyebrow">YOUR MOVIE WORLD</p>
       <h1 id="auth-title">{{ isSignUp() ? 'Create your account' : 'Welcome back' }}</h1>
       <p class="intro">Sign in to keep your watchlist, ratings and movie history connected across devices.</p>
 
