@@ -17,6 +17,7 @@ export class AuthPage {
   private readonly router = inject(Router);
 
   readonly isSignUp = signal(false);
+  readonly user = this.auth.user;
   readonly isSubmitting = signal(false);
   readonly message = signal('');
   readonly error = signal('');
@@ -24,6 +25,14 @@ export class AuthPage {
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(8)]],
   });
+
+  signOut(): void {
+    this.isSubmitting.set(true);
+    this.auth.signOut().subscribe({
+      next: () => { this.isSubmitting.set(false); this.message.set('You have been signed out.'); },
+      error: (error: Error) => { this.isSubmitting.set(false); this.error.set(error.message); },
+    });
+  }
 
   toggleMode(): void {
     this.isSignUp.update((value) => !value);
